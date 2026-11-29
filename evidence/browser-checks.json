@@ -1,0 +1,115 @@
+{
+  "passed": true,
+  "checks": 13,
+  "check_names": [
+    "six real Git revisions and failed rollout state render with twelve actual response markers",
+    "desktop layout has no horizontal page overflow",
+    "recorded observation replay advances and pause freezes its cursor",
+    "manual scrubber selects the first recorded observation",
+    "drift evidence distinguishes atomic write acknowledgement from later GET observations",
+    "Git revert selection shows recovered healthy pods and the new revision",
+    "unsafe Git revision exposes the actual failed synchronization",
+    "eight real admission responses and three authenticated RBAC results are inspectable",
+    "run record shows real traffic counts, teardown and explicit scope limits",
+    "all failure and recovery revision controls update the selected evidence",
+    "all views fit a 390 px mobile viewport with reduced motion",
+    "navigation supports keyboard focus",
+    "no uncaught browser JavaScript errors"
+  ],
+  "browser": "msedge",
+  "browser_version": "158.0.4370.45",
+  "desktop": [
+    1512,
+    1000
+  ],
+  "mobile": [
+    390,
+    844
+  ],
+  "javascript_errors": [],
+  "media": {
+    "streams": [
+      {
+        "index": 0,
+        "codec_name": "h264",
+        "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+        "profile": "High",
+        "codec_type": "video",
+        "codec_tag_string": "avc1",
+        "codec_tag": "0x31637661",
+        "width": 1512,
+        "height": 1000,
+        "coded_width": 1512,
+        "coded_height": 1000,
+        "closed_captions": 0,
+        "film_grain": 0,
+        "has_b_frames": 2,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "189:125",
+        "pix_fmt": "yuv420p",
+        "level": 40,
+        "chroma_location": "center",
+        "field_order": "progressive",
+        "refs": 1,
+        "is_avc": "true",
+        "nal_length_size": "4",
+        "id": "0x1",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/12800",
+        "start_pts": 0,
+        "start_time": "0.000000",
+        "duration_ts": 125440,
+        "duration": "9.800000",
+        "bit_rate": "411902",
+        "bits_per_raw_sample": "8",
+        "nb_frames": "245",
+        "extradata_size": 48,
+        "disposition": {
+          "default": 1,
+          "dub": 0,
+          "original": 0,
+          "comment": 0,
+          "lyrics": 0,
+          "karaoke": 0,
+          "forced": 0,
+          "hearing_impaired": 0,
+          "visual_impaired": 0,
+          "clean_effects": 0,
+          "attached_pic": 0,
+          "timed_thumbnails": 0,
+          "non_diegetic": 0,
+          "captions": 0,
+          "descriptions": 0,
+          "metadata": 0,
+          "dependent": 0,
+          "still_image": 0
+        },
+        "tags": {
+          "language": "eng",
+          "handler_name": "VideoHandler",
+          "vendor_id": "[0][0][0][0]",
+          "encoder": "Lavc60.37.100 libx264"
+        }
+      }
+    ],
+    "format": {
+      "filename": "docs/media/release-walkthrough.mp4",
+      "nb_streams": 1,
+      "nb_programs": 0,
+      "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+      "format_long_name": "QuickTime / MOV",
+      "start_time": "0.000000",
+      "duration": "9.800000",
+      "size": "508370",
+      "bit_rate": "414995",
+      "probe_score": 100,
+      "tags": {
+        "major_brand": "isom",
+        "minor_version": "512",
+        "compatible_brands": "isomiso2avc1mp41",
+        "encoder": "Lavf60.20.100"
+      }
+    }
+  }
+}

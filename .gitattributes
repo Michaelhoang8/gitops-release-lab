@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.json text eol=lf
+*.py text eol=lf
+vendor/** -text
+*.png binary
+*.mp4 binary
+*.bundle binary

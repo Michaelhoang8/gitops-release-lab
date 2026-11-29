@@ -1,0 +1,47 @@
+{
+  "origin": "Actual browser captures of the recorded local Kubernetes experiment, not generated mockups",
+  "experiment_sha256": "08f3f66d182984f617715213bc6c2fa3c93f8740be7e549c970a3623c7de11f2",
+  "video_seconds": 9.8,
+  "files": [
+    {
+      "path": "docs/media/admission-rbac.png",
+      "bytes": 87494,
+      "sha256": "4d34623e7c749f1e01eed8a29c6aae0521f100e43ddf9e2591ef33aa201e98d5"
+    },
+    {
+      "path": "docs/media/drift-correction.png",
+      "bytes": 129608,
+      "sha256": "a6eb073f7dbd6d5637911a8593ec7928dd71d46dc85d151ccaf84a8f6627ee6a"
+    },
+    {
+      "path": "docs/media/failed-rollout.png",
+      "bytes": 121490,
+      "sha256": "f06144b04fcd3c4cf48bc788fe5804b73756186550667d5711c8fdbea33a8a36"
+    },
+    {
+      "path": "docs/media/git-recovery.png",
+      "bytes": 116325,
+      "sha256": "4a55e2cc54665a9b9629c621bd0d5dda8e9af7e9628c23a300bc2a133359b8df"
+    },
+    {
+      "path": "docs/media/mobile-release.png",
+      "bytes": 101697,
+      "sha256": "2253f52b3eb230244f43e3b0a2cde049e37cad58aecde14faa9fefccb22ddea7"
+    },
+    {
+      "path": "docs/media/rejected-revision.png",
+      "bytes": 108705,
+      "sha256": "da725a6aa7c1d7edea85adcb190a83e8d68e404163ed8598750dc50f8ff89420"
+    },
+    {
+      "path": "docs/media/release-walkthrough.mp4",
+      "bytes": 508370,
+      "sha256": "a8cecd1197a46d44a36df8fe3b9d2474e3669df281ac0229af4ca6fd4a5855fb"
+    },
+    {
+      "path": "docs/media/run-record.png",
+      "bytes": 85748,
+      "sha256": "21a9f695f139aa5316a3357cc4474e725d5d9209cc751d464e42bb725ffbbd53"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+test_altered_raw_readiness_snapshot_is_rejected (test_evidence.EvidenceIntegrityTests.test_altered_raw_readiness_snapshot_is_rejected) ... ok
+test_claiming_ready_broken_pod_is_rejected (test_evidence.EvidenceIntegrityTests.test_claiming_ready_broken_pod_is_rejected) ... ok
+test_corrupted_actual_git_bundle_is_rejected (test_evidence.EvidenceIntegrityTests.test_corrupted_actual_git_bundle_is_rejected) ... ok
+test_fake_drift_acknowledgement_is_rejected (test_evidence.EvidenceIntegrityTests.test_fake_drift_acknowledgement_is_rejected) ... ok
+test_false_service_release_is_rejected (test_evidence.EvidenceIntegrityTests.test_false_service_release_is_rejected) ... ok
+test_forged_manifest_fingerprint_is_rejected (test_evidence.EvidenceIntegrityTests.test_forged_manifest_fingerprint_is_rejected) ... ok
+test_forged_manifest_is_rejected_against_git_object (test_evidence.EvidenceIntegrityTests.test_forged_manifest_is_rejected_against_git_object) ... ok
+test_forged_revert_parent_is_rejected (test_evidence.EvidenceIntegrityTests.test_forged_revert_parent_is_rejected) ... ok
+test_kept_cluster_cannot_pass_final_teardown_gate (test_evidence.EvidenceIntegrityTests.test_kept_cluster_cannot_pass_final_teardown_gate) ... ok
+test_original_evidence_passes (test_evidence.EvidenceIntegrityTests.test_original_evidence_passes) ... ok
+test_unauthorized_write_cannot_be_reported_as_allowed (test_evidence.EvidenceIntegrityTests.test_unauthorized_write_cannot_be_reported_as_allowed) ... ok
+test_application_project_has_exact_source_and_destination (test_manifests.ManifestContractTests.test_application_project_has_exact_source_and_destination) ... ok
+test_manifest_builds_are_independent (test_manifests.ManifestContractTests.test_manifest_builds_are_independent) ... ok
+test_probe_failure_changes_readiness_not_liveness (test_manifests.ManifestContractTests.test_probe_failure_changes_readiness_not_liveness) ... ok
+test_reader_role_never_grants_mutation_or_secrets (test_manifests.ManifestContractTests.test_reader_role_never_grants_mutation_or_secrets) ... ok
+test_rollout_keeps_available_replicas_and_bounds_surge (test_manifests.ManifestContractTests.test_rollout_keeps_available_replicas_and_bounds_surge) ... ok
+test_scale_subresource_has_its_own_admission_contract (test_manifests.ManifestContractTests.test_scale_subresource_has_its_own_admission_contract) ... ok
+test_workload_has_no_mounted_api_identity (test_manifests.ManifestContractTests.test_workload_has_no_mounted_api_identity) ... ok
+"GET /ready HTTP/1.1" 503 -
+"GET /health HTTP/1.1" 200 -
+test_failure_is_readiness_only (test_workload.ProbeBehaviorTests.test_failure_is_readiness_only) ... ok
+"GET /ready HTTP/1.1" 200 -
+test_healthy_release_returns_identity_and_label (test_workload.ProbeBehaviorTests.test_healthy_release_returns_identity_and_label) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 4.674s
+
+OK

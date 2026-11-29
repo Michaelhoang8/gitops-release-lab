@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f5f1" />
+    <title>GitOps release lab · Revision inspector</title>
+    <link rel="stylesheet" href="web/styles.css" />
+    <script type="module" src="web/app.js"></script>
+  </head>
+  <body>
+    <header class="header">
+      <a class="brand" href="./"
+        ><svg viewBox="0 0 28 28" width="25" height="25" aria-hidden="true">
+          <path
+            d="M7 5v18M7 15c0-7 14 0 14-8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          />
+          <circle cx="7" cy="5" r="3" />
+          <circle cx="21" cy="5" r="3" />
+          <circle cx="7" cy="23" r="3" /></svg
+        ><strong>Release lab</strong><span>/ release-probe</span></a
+      ><a class="download" href="evidence/experiment.json" download
+        >Evidence JSON</a
+      >
+    </header>
+    <nav class="navigation" aria-label="Evidence views">
+      <button data-view="releases" class="active">Releases</button
+      ><button data-view="guardrails">Admission & access</button
+      ><button data-view="record">Run record</button
+      ><span id="environment"></span>
+    </nav>
+    <main id="app" aria-live="polite">
+      <p class="loading">Loading recorded cluster evidence…</p>
+    </main>
+    <footer>
+      <span
+        >Recorded Kubernetes observations · generated local test traffic</span
+      ><span>Single-node kind / Argo CD Core / Python</span>
+    </footer>
+  </body>
+</html>

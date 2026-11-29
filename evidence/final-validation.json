@@ -1,0 +1,17 @@
+{
+  "reviewed_at_utc": "2026-11-29T04:47:05.154637+00:00",
+  "status": "local validation passed; remote CI pending publication",
+  "code_tests": 20,
+  "live_assertions": 35,
+  "independent_checks": 89,
+  "browser_checks": 13,
+  "api_observations": 37,
+  "service_responses": 72,
+  "actual_git_revisions": 6,
+  "screenshots": 7,
+  "recording_seconds": 9.8,
+  "root_review": "Reran all 20 Python tests and 89 evidence checks; inspected failed rollout and admission/RBAC captures; reviewed ownership-scoped cleanup and credential omission.",
+  "experiment_sha256": "08f3f66d182984f617715213bc6c2fa3c93f8740be7e549c970a3623c7de11f2",
+  "media_hashes_verified": true,
+  "limits": "Single-node local Kubernetes; sampled traffic; no production HA, network-policy enforcement, employer affiliation or employment claim."
+}

@@ -1,0 +1,27 @@
+{
+  "primary": {
+    "employer": "Affirm",
+    "title": "Software Engineer I, Backend (Continuous Delivery)",
+    "url": "https://job-boards.greenhouse.io/affirm/jobs/8181185003",
+    "verified_on_utc": "2026-11-29",
+    "verification": "Live official employer Greenhouse posting and application form inspected during project selection.",
+    "location": "Remote Canada; Alberta explicitly included",
+    "experience": "Prior backend internship or work experience; early-career role, not a claim of prior employment",
+    "matched_responsibilities": [
+      "Python or Kotlin backend engineering",
+      "Kubernetes and continuous delivery infrastructure",
+      "Independent release automation and recovery",
+      "Developer productivity and operational reliability"
+    ]
+  },
+  "secondary": {
+    "employer": "GitLab",
+    "title": "Cloud Platform Engineer",
+    "url": "https://job-boards.greenhouse.io/gitlab/jobs/8889193002",
+    "verified_on_utc": "2026-11-29",
+    "location": "Remote Canada / United States; province-specific eligibility not established",
+    "experience": "Production Kubernetes/cloud experience; stretch technical reference"
+  },
+  "scope": "Independent local Python-orchestrated Kubernetes/Argo CD lab with actual Git revisions, drift, admission/RBAC tests, failed rollout and Git revert recovery.",
+  "not_claimed": ["Employer affiliation or production employment", "Cloud deployment or production HA", "Production SLO results", "Customer traffic or financial data", "NetworkPolicy enforcement", "Signed Git commits or production identity integration"]
+}

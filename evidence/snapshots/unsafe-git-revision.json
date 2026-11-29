@@ -1,0 +1,1063 @@
+{
+  "application": {
+    "apiVersion": "argoproj.io/v1alpha1",
+    "kind": "Application",
+    "metadata": {
+      "annotations": {
+        "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"argoproj.io/v1alpha1\",\"kind\":\"Application\",\"metadata\":{\"annotations\":{},\"name\":\"release-probe\",\"namespace\":\"argocd\"},\"spec\":{\"destination\":{\"namespace\":\"release-lab\",\"server\":\"https://kubernetes.default.svc\"},\"project\":\"release-lab\",\"source\":{\"path\":\"release\",\"repoURL\":\"git://172.19.0.3:9418/release.git\",\"targetRevision\":\"main\"},\"syncPolicy\":{\"automated\":{\"allowEmpty\":false,\"prune\":true,\"selfHeal\":true},\"retry\":{\"backoff\":{\"duration\":\"3s\",\"factor\":2,\"maxDuration\":\"10s\"},\"limit\":1}}}}\n"
+      },
+      "creationTimestamp": "2026-11-29T04:37:46Z",
+      "generation": 61,
+      "name": "release-probe",
+      "namespace": "argocd",
+      "resourceVersion": "1170",
+      "uid": "ebb75c32-c23b-402d-94ea-53fac3f645a3"
+    },
+    "spec": {
+      "destination": {
+        "namespace": "release-lab",
+        "server": "https://kubernetes.default.svc"
+      },
+      "project": "release-lab",
+      "source": {
+        "path": "release",
+        "repoURL": "git://172.19.0.3:9418/release.git",
+        "targetRevision": "main"
+      },
+      "syncPolicy": {
+        "automated": {
+          "allowEmpty": false,
+          "prune": true,
+          "selfHeal": true
+        },
+        "retry": {
+          "backoff": {
+            "duration": "3s",
+            "factor": 2,
+            "maxDuration": "10s"
+          },
+          "limit": 1
+        }
+      }
+    },
+    "status": {
+      "conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:39:05Z",
+          "message": "Failed last sync attempt to [e08a91fc83fbb52245da1fa7ef2b0c41855ffba6]: one or more synchronization tasks completed unsuccessfully, reason: error when patching \"/dev/shm/3494880086\": deployments.apps \"release-probe\" is forbidden: ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: release images must be pinned by digest (retried 1 times).",
+          "type": "SyncError"
+        }
+      ],
+      "controllerNamespace": "argocd",
+      "health": {
+        "lastTransitionTime": "2026-11-29T04:38:55Z",
+        "status": "Healthy"
+      },
+      "history": [
+        {
+          "deployStartedAt": "2026-11-29T04:37:47Z",
+          "deployedAt": "2026-11-29T04:37:47Z",
+          "id": 0,
+          "initiatedBy": {
+            "automated": true
+          },
+          "revision": "f27756c998c51c98abc22a906fd15eb5cef9e520",
+          "source": {
+            "path": "release",
+            "repoURL": "git://172.19.0.3:9418/release.git",
+            "targetRevision": "main"
+          }
+        },
+        {
+          "deployStartedAt": "2026-11-29T04:38:00Z",
+          "deployedAt": "2026-11-29T04:38:00Z",
+          "id": 1,
+          "initiatedBy": {
+            "automated": true
+          },
+          "revision": "2d987ac635e58bec1cf8562430aedb126aa3d8b8",
+          "source": {
+            "path": "release",
+            "repoURL": "git://172.19.0.3:9418/release.git",
+            "targetRevision": "main"
+          }
+        },
+        {
+          "deployStartedAt": "2026-11-29T04:38:15Z",
+          "deployedAt": "2026-11-29T04:38:15Z",
+          "id": 2,
+          "initiatedBy": {
+            "automated": true
+          },
+          "revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+          "source": {
+            "path": "release",
+            "repoURL": "git://172.19.0.3:9418/release.git",
+            "targetRevision": "main"
+          }
+        },
+        {
+          "deployStartedAt": "2026-11-29T04:38:54Z",
+          "deployedAt": "2026-11-29T04:38:54Z",
+          "id": 3,
+          "initiatedBy": {
+            "automated": true
+          },
+          "revision": "e4434d014575c0be862f35b83d2135639003cb61",
+          "source": {
+            "path": "release",
+            "repoURL": "git://172.19.0.3:9418/release.git",
+            "targetRevision": "main"
+          }
+        }
+      ],
+      "operationState": {
+        "finishedAt": "2026-11-29T04:39:05Z",
+        "message": "one or more synchronization tasks completed unsuccessfully, reason: error when patching \"/dev/shm/3494880086\": deployments.apps \"release-probe\" is forbidden: ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: release images must be pinned by digest (retried 1 times).",
+        "operation": {
+          "initiatedBy": {
+            "automated": true
+          },
+          "retry": {
+            "backoff": {
+              "duration": "3s",
+              "factor": 2,
+              "maxDuration": "10s"
+            },
+            "limit": 1
+          },
+          "sync": {
+            "prune": true,
+            "revision": "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6",
+            "source": {
+              "path": "release",
+              "repoURL": "git://172.19.0.3:9418/release.git",
+              "targetRevision": "main"
+            }
+          }
+        },
+        "phase": "Failed",
+        "retryCount": 1,
+        "startedAt": "2026-11-29T04:38:59Z",
+        "syncResult": {
+          "resources": [
+            {
+              "group": "",
+              "hookPhase": "Succeeded",
+              "kind": "ConfigMap",
+              "message": "configmap/release-probe-code unchanged",
+              "name": "release-probe-code",
+              "namespace": "release-lab",
+              "status": "Synced",
+              "syncPhase": "Sync",
+              "version": "v1"
+            },
+            {
+              "group": "",
+              "hookPhase": "Succeeded",
+              "kind": "Service",
+              "message": "service/release-probe unchanged",
+              "name": "release-probe",
+              "namespace": "release-lab",
+              "status": "Synced",
+              "syncPhase": "Sync",
+              "version": "v1"
+            },
+            {
+              "group": "apps",
+              "hookPhase": "Failed",
+              "images": [
+                "python:3.13-alpine"
+              ],
+              "kind": "Deployment",
+              "message": "error when patching \"/dev/shm/3494880086\": deployments.apps \"release-probe\" is forbidden: ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: release images must be pinned by digest",
+              "name": "release-probe",
+              "namespace": "release-lab",
+              "status": "SyncFailed",
+              "syncPhase": "Sync",
+              "version": "v1"
+            }
+          ],
+          "revision": "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6",
+          "source": {
+            "path": "release",
+            "repoURL": "git://172.19.0.3:9418/release.git",
+            "targetRevision": "main"
+          }
+        }
+      },
+      "reconciledAt": "2026-11-29T04:39:05Z",
+      "resourceHealthSource": "appTree",
+      "resources": [
+        {
+          "kind": "ConfigMap",
+          "name": "release-probe-code",
+          "namespace": "release-lab",
+          "status": "Synced",
+          "version": "v1"
+        },
+        {
+          "kind": "Service",
+          "name": "release-probe",
+          "namespace": "release-lab",
+          "status": "Synced",
+          "version": "v1"
+        },
+        {
+          "group": "apps",
+          "kind": "Deployment",
+          "name": "release-probe",
+          "namespace": "release-lab",
+          "status": "OutOfSync",
+          "version": "v1"
+        }
+      ],
+      "sourceHydrator": {},
+      "sourceType": "Directory",
+      "summary": {},
+      "sync": {
+        "comparedTo": {
+          "destination": {
+            "namespace": "release-lab",
+            "server": "https://kubernetes.default.svc"
+          },
+          "source": {
+            "path": "release",
+            "repoURL": "git://172.19.0.3:9418/release.git",
+            "targetRevision": "main"
+          }
+        },
+        "revision": "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6",
+        "status": "OutOfSync"
+      }
+    }
+  },
+  "deployment": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "annotations": {
+        "argocd.argoproj.io/tracking-id": "release-probe:apps/Deployment:release-lab/release-probe",
+        "deployment.kubernetes.io/revision": "4",
+        "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\",\"metadata\":{\"annotations\":{\"argocd.argoproj.io/tracking-id\":\"release-probe:apps/Deployment:release-lab/release-probe\"},\"name\":\"release-probe\",\"namespace\":\"release-lab\"},\"spec\":{\"minReadySeconds\":2,\"progressDeadlineSeconds\":35,\"replicas\":2,\"revisionHistoryLimit\":3,\"selector\":{\"matchLabels\":{\"app\":\"release-probe\"}},\"strategy\":{\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0},\"type\":\"RollingUpdate\"},\"template\":{\"metadata\":{\"labels\":{\"app\":\"release-probe\",\"lab.gitops/traffic\":\"generated-local-test\"}},\"spec\":{\"automountServiceAccountToken\":false,\"containers\":[{\"command\":[\"python\",\"-B\",\"/app/server.py\"],\"env\":[{\"name\":\"RELEASE_ID\",\"value\":\"v2\"},{\"name\":\"FAIL_READINESS\",\"value\":\"false\"}],\"image\":\"docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e\",\"imagePullPolicy\":\"IfNotPresent\",\"livenessProbe\":{\"failureThreshold\":3,\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"periodSeconds\":5},\"name\":\"probe\",\"ports\":[{\"containerPort\":8080,\"name\":\"http\"}],\"readinessProbe\":{\"failureThreshold\":2,\"httpGet\":{\"path\":\"/ready\",\"port\":\"http\"},\"periodSeconds\":2},\"resources\":{\"limits\":{\"cpu\":\"200m\",\"memory\":\"64Mi\"},\"requests\":{\"cpu\":\"20m\",\"memory\":\"24Mi\"}},\"securityContext\":{\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"readOnlyRootFilesystem\":true},\"startupProbe\":{\"failureThreshold\":30,\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"periodSeconds\":1},\"volumeMounts\":[{\"mountPath\":\"/app\",\"name\":\"code\",\"readOnly\":true}]}],\"securityContext\":{\"runAsGroup\":10001,\"runAsNonRoot\":true,\"runAsUser\":10001,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}},\"terminationGracePeriodSeconds\":8,\"volumes\":[{\"configMap\":{\"name\":\"release-probe-code\"},\"name\":\"code\"}]}}}}\n"
+      },
+      "creationTimestamp": "2026-11-29T04:37:47Z",
+      "generation": 6,
+      "name": "release-probe",
+      "namespace": "release-lab",
+      "resourceVersion": "1140",
+      "uid": "45202a87-6d36-4872-bb95-ba3b0eba0100"
+    },
+    "spec": {
+      "minReadySeconds": 2,
+      "progressDeadlineSeconds": 35,
+      "replicas": 2,
+      "revisionHistoryLimit": 3,
+      "selector": {
+        "matchLabels": {
+          "app": "release-probe"
+        }
+      },
+      "strategy": {
+        "rollingUpdate": {
+          "maxSurge": 1,
+          "maxUnavailable": 0
+        },
+        "type": "RollingUpdate"
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "release-probe",
+            "lab.gitops/traffic": "generated-local-test"
+          }
+        },
+        "spec": {
+          "automountServiceAccountToken": false,
+          "containers": [
+            {
+              "command": [
+                "python",
+                "-B",
+                "/app/server.py"
+              ],
+              "env": [
+                {
+                  "name": "RELEASE_ID",
+                  "value": "v2"
+                },
+                {
+                  "name": "FAIL_READINESS",
+                  "value": "false"
+                }
+              ],
+              "image": "docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+              "imagePullPolicy": "IfNotPresent",
+              "livenessProbe": {
+                "failureThreshold": 3,
+                "httpGet": {
+                  "path": "/health",
+                  "port": "http",
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 5,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "name": "probe",
+              "ports": [
+                {
+                  "containerPort": 8080,
+                  "name": "http",
+                  "protocol": "TCP"
+                }
+              ],
+              "readinessProbe": {
+                "failureThreshold": 2,
+                "httpGet": {
+                  "path": "/ready",
+                  "port": "http",
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 2,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "resources": {
+                "limits": {
+                  "cpu": "200m",
+                  "memory": "64Mi"
+                },
+                "requests": {
+                  "cpu": "20m",
+                  "memory": "24Mi"
+                }
+              },
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                },
+                "readOnlyRootFilesystem": true
+              },
+              "startupProbe": {
+                "failureThreshold": 30,
+                "httpGet": {
+                  "path": "/health",
+                  "port": "http",
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 1,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File",
+              "volumeMounts": [
+                {
+                  "mountPath": "/app",
+                  "name": "code",
+                  "readOnly": true
+                }
+              ]
+            }
+          ],
+          "dnsPolicy": "ClusterFirst",
+          "restartPolicy": "Always",
+          "schedulerName": "default-scheduler",
+          "securityContext": {
+            "runAsGroup": 10001,
+            "runAsNonRoot": true,
+            "runAsUser": 10001,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "terminationGracePeriodSeconds": 8,
+          "volumes": [
+            {
+              "configMap": {
+                "defaultMode": 420,
+                "name": "release-probe-code"
+              },
+              "name": "code"
+            }
+          ]
+        }
+      }
+    },
+    "status": {
+      "availableReplicas": 2,
+      "conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:54Z",
+          "lastUpdateTime": "2026-11-29T04:38:54Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "observedGeneration": 6,
+      "readyReplicas": 2,
+      "replicas": 2,
+      "terminatingReplicas": 0,
+      "updatedReplicas": 2
+    }
+  },
+  "pods": {
+    "apiVersion": "v1",
+    "items": [
+      {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {
+          "creationTimestamp": "2026-11-29T04:38:05Z",
+          "generateName": "release-probe-56f69c497-",
+          "generation": 1,
+          "labels": {
+            "app": "release-probe",
+            "lab.gitops/traffic": "generated-local-test",
+            "pod-template-hash": "56f69c497"
+          },
+          "name": "release-probe-56f69c497-k99kv",
+          "namespace": "release-lab",
+          "ownerReferences": [
+            {
+              "apiVersion": "apps/v1",
+              "blockOwnerDeletion": true,
+              "controller": true,
+              "kind": "ReplicaSet",
+              "name": "release-probe-56f69c497",
+              "uid": "deddd741-1d1f-4ef5-a32a-ab83b4d8f8a6"
+            }
+          ],
+          "resourceVersion": "891",
+          "uid": "2b49ad0b-c737-40de-ba40-be9ef8f99e8f"
+        },
+        "spec": {
+          "automountServiceAccountToken": false,
+          "containers": [
+            {
+              "command": [
+                "python",
+                "-B",
+                "/app/server.py"
+              ],
+              "env": [
+                {
+                  "name": "RELEASE_ID",
+                  "value": "v2"
+                },
+                {
+                  "name": "FAIL_READINESS",
+                  "value": "false"
+                }
+              ],
+              "image": "docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+              "imagePullPolicy": "IfNotPresent",
+              "livenessProbe": {
+                "failureThreshold": 3,
+                "httpGet": {
+                  "path": "/health",
+                  "port": "http",
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 5,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "name": "probe",
+              "ports": [
+                {
+                  "containerPort": 8080,
+                  "name": "http",
+                  "protocol": "TCP"
+                }
+              ],
+              "readinessProbe": {
+                "failureThreshold": 2,
+                "httpGet": {
+                  "path": "/ready",
+                  "port": "http",
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 2,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "resources": {
+                "limits": {
+                  "cpu": "200m",
+                  "memory": "64Mi"
+                },
+                "requests": {
+                  "cpu": "20m",
+                  "memory": "24Mi"
+                }
+              },
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                },
+                "readOnlyRootFilesystem": true
+              },
+              "startupProbe": {
+                "failureThreshold": 30,
+                "httpGet": {
+                  "path": "/health",
+                  "port": "http",
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 1,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File",
+              "volumeMounts": [
+                {
+                  "mountPath": "/app",
+                  "name": "code",
+                  "readOnly": true
+                }
+              ]
+            }
+          ],
+          "dnsPolicy": "ClusterFirst",
+          "enableServiceLinks": true,
+          "nodeName": "gitops-release-6d7dd9a15f-control-plane",
+          "preemptionPolicy": "PreemptLowerPriority",
+          "priority": 0,
+          "restartPolicy": "Always",
+          "schedulerName": "default-scheduler",
+          "securityContext": {
+            "runAsGroup": 10001,
+            "runAsNonRoot": true,
+            "runAsUser": 10001,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "serviceAccount": "default",
+          "serviceAccountName": "default",
+          "terminationGracePeriodSeconds": 8,
+          "tolerations": [
+            {
+              "effect": "NoExecute",
+              "key": "node.kubernetes.io/not-ready",
+              "operator": "Exists",
+              "tolerationSeconds": 300
+            },
+            {
+              "effect": "NoExecute",
+              "key": "node.kubernetes.io/unreachable",
+              "operator": "Exists",
+              "tolerationSeconds": 300
+            }
+          ],
+          "volumes": [
+            {
+              "configMap": {
+                "defaultMode": 420,
+                "name": "release-probe-code"
+              },
+              "name": "code"
+            }
+          ]
+        },
+        "status": {
+          "allocatedResources": {
+            "cpu": "20m",
+            "memory": "24Mi"
+          },
+          "conditions": [
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:05Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "PodReadyToStartContainers"
+            },
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:05Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "Initialized"
+            },
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:07Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "Ready"
+            },
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:07Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "ContainersReady"
+            },
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:05Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "PodScheduled"
+            }
+          ],
+          "containerStatuses": [
+            {
+              "allocatedResources": {
+                "cpu": "20m",
+                "memory": "24Mi"
+              },
+              "containerID": "containerd://12a49b2e7bdda9dfcede010f5e417552c4a44fea900afb1ef063addacb0f5251",
+              "image": "sha256:67fd5f7b4b120eaa3308775fe87aff98a2492287576bd6656ef785d54a1b5605",
+              "imageID": "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+              "lastState": {},
+              "name": "probe",
+              "ready": true,
+              "resources": {
+                "limits": {
+                  "cpu": "200m",
+                  "memory": "64Mi"
+                },
+                "requests": {
+                  "cpu": "20m",
+                  "memory": "24Mi"
+                }
+              },
+              "restartCount": 0,
+              "started": true,
+              "state": {
+                "running": {
+                  "startedAt": "2026-11-29T04:38:05Z"
+                }
+              },
+              "user": {
+                "linux": {
+                  "gid": 10001,
+                  "supplementalGroups": [
+                    10001
+                  ],
+                  "uid": 10001
+                }
+              },
+              "volumeMounts": [
+                {
+                  "mountPath": "/app",
+                  "name": "code",
+                  "readOnly": true,
+                  "recursiveReadOnly": "Disabled"
+                }
+              ]
+            }
+          ],
+          "hostIP": "172.19.0.2",
+          "hostIPs": [
+            {
+              "ip": "172.19.0.2"
+            }
+          ],
+          "observedGeneration": 1,
+          "phase": "Running",
+          "podIP": "10.244.0.12",
+          "podIPs": [
+            {
+              "ip": "10.244.0.12"
+            }
+          ],
+          "qosClass": "Burstable",
+          "resources": {
+            "limits": {
+              "cpu": "200m",
+              "memory": "64Mi"
+            },
+            "requests": {
+              "memory": "24Mi"
+            }
+          },
+          "startTime": "2026-11-29T04:38:05Z"
+        }
+      },
+      {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {
+          "creationTimestamp": "2026-11-29T04:38:00Z",
+          "generateName": "release-probe-56f69c497-",
+          "generation": 1,
+          "labels": {
+            "app": "release-probe",
+            "lab.gitops/traffic": "generated-local-test",
+            "pod-template-hash": "56f69c497"
+          },
+          "name": "release-probe-56f69c497-q4lq6",
+          "namespace": "release-lab",
+          "ownerReferences": [
+            {
+              "apiVersion": "apps/v1",
+              "blockOwnerDeletion": true,
+              "controller": true,
+              "kind": "ReplicaSet",
+              "name": "release-probe-56f69c497",
+              "uid": "deddd741-1d1f-4ef5-a32a-ab83b4d8f8a6"
+            }
+          ],
+          "resourceVersion": "842",
+          "uid": "0fe6d4cc-ab6c-470f-9bd8-2445af7183f9"
+        },
+        "spec": {
+          "automountServiceAccountToken": false,
+          "containers": [
+            {
+              "command": [
+                "python",
+                "-B",
+                "/app/server.py"
+              ],
+              "env": [
+                {
+                  "name": "RELEASE_ID",
+                  "value": "v2"
+                },
+                {
+                  "name": "FAIL_READINESS",
+                  "value": "false"
+                }
+              ],
+              "image": "docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+              "imagePullPolicy": "IfNotPresent",
+              "livenessProbe": {
+                "failureThreshold": 3,
+                "httpGet": {
+                  "path": "/health",
+                  "port": "http",
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 5,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "name": "probe",
+              "ports": [
+                {
+                  "containerPort": 8080,
+                  "name": "http",
+                  "protocol": "TCP"
+                }
+              ],
+              "readinessProbe": {
+                "failureThreshold": 2,
+                "httpGet": {
+                  "path": "/ready",
+                  "port": "http",
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 2,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "resources": {
+                "limits": {
+                  "cpu": "200m",
+                  "memory": "64Mi"
+                },
+                "requests": {
+                  "cpu": "20m",
+                  "memory": "24Mi"
+                }
+              },
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                },
+                "readOnlyRootFilesystem": true
+              },
+              "startupProbe": {
+                "failureThreshold": 30,
+                "httpGet": {
+                  "path": "/health",
+                  "port": "http",
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 1,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File",
+              "volumeMounts": [
+                {
+                  "mountPath": "/app",
+                  "name": "code",
+                  "readOnly": true
+                }
+              ]
+            }
+          ],
+          "dnsPolicy": "ClusterFirst",
+          "enableServiceLinks": true,
+          "nodeName": "gitops-release-6d7dd9a15f-control-plane",
+          "preemptionPolicy": "PreemptLowerPriority",
+          "priority": 0,
+          "restartPolicy": "Always",
+          "schedulerName": "default-scheduler",
+          "securityContext": {
+            "runAsGroup": 10001,
+            "runAsNonRoot": true,
+            "runAsUser": 10001,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "serviceAccount": "default",
+          "serviceAccountName": "default",
+          "terminationGracePeriodSeconds": 8,
+          "tolerations": [
+            {
+              "effect": "NoExecute",
+              "key": "node.kubernetes.io/not-ready",
+              "operator": "Exists",
+              "tolerationSeconds": 300
+            },
+            {
+              "effect": "NoExecute",
+              "key": "node.kubernetes.io/unreachable",
+              "operator": "Exists",
+              "tolerationSeconds": 300
+            }
+          ],
+          "volumes": [
+            {
+              "configMap": {
+                "defaultMode": 420,
+                "name": "release-probe-code"
+              },
+              "name": "code"
+            }
+          ]
+        },
+        "status": {
+          "allocatedResources": {
+            "cpu": "20m",
+            "memory": "24Mi"
+          },
+          "conditions": [
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:01Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "PodReadyToStartContainers"
+            },
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:00Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "Initialized"
+            },
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:03Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "Ready"
+            },
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:03Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "ContainersReady"
+            },
+            {
+              "lastProbeTime": null,
+              "lastTransitionTime": "2026-11-29T04:38:00Z",
+              "observedGeneration": 1,
+              "status": "True",
+              "type": "PodScheduled"
+            }
+          ],
+          "containerStatuses": [
+            {
+              "allocatedResources": {
+                "cpu": "20m",
+                "memory": "24Mi"
+              },
+              "containerID": "containerd://239caedd4cbceee13d49337d8a368570594c445be6b8c31d1ee3570b572b4e69",
+              "image": "sha256:67fd5f7b4b120eaa3308775fe87aff98a2492287576bd6656ef785d54a1b5605",
+              "imageID": "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+              "lastState": {},
+              "name": "probe",
+              "ready": true,
+              "resources": {
+                "limits": {
+                  "cpu": "200m",
+                  "memory": "64Mi"
+                },
+                "requests": {
+                  "cpu": "20m",
+                  "memory": "24Mi"
+                }
+              },
+              "restartCount": 0,
+              "started": true,
+              "state": {
+                "running": {
+                  "startedAt": "2026-11-29T04:38:01Z"
+                }
+              },
+              "user": {
+                "linux": {
+                  "gid": 10001,
+                  "supplementalGroups": [
+                    10001
+                  ],
+                  "uid": 10001
+                }
+              },
+              "volumeMounts": [
+                {
+                  "mountPath": "/app",
+                  "name": "code",
+                  "readOnly": true,
+                  "recursiveReadOnly": "Disabled"
+                }
+              ]
+            }
+          ],
+          "hostIP": "172.19.0.2",
+          "hostIPs": [
+            {
+              "ip": "172.19.0.2"
+            }
+          ],
+          "observedGeneration": 1,
+          "phase": "Running",
+          "podIP": "10.244.0.11",
+          "podIPs": [
+            {
+              "ip": "10.244.0.11"
+            }
+          ],
+          "qosClass": "Burstable",
+          "resources": {
+            "limits": {
+              "cpu": "200m",
+              "memory": "64Mi"
+            },
+            "requests": {
+              "memory": "24Mi"
+            }
+          },
+          "startTime": "2026-11-29T04:38:00Z"
+        }
+      }
+    ],
+    "kind": "List",
+    "metadata": {
+      "resourceVersion": ""
+    }
+  },
+  "endpoints": {
+    "apiVersion": "v1",
+    "items": [
+      {
+        "addressType": "IPv4",
+        "apiVersion": "discovery.k8s.io/v1",
+        "endpoints": [
+          {
+            "addresses": [
+              "10.244.0.11"
+            ],
+            "conditions": {
+              "ready": true,
+              "serving": true,
+              "terminating": false
+            },
+            "nodeName": "gitops-release-6d7dd9a15f-control-plane",
+            "targetRef": {
+              "kind": "Pod",
+              "name": "release-probe-56f69c497-q4lq6",
+              "namespace": "release-lab",
+              "uid": "0fe6d4cc-ab6c-470f-9bd8-2445af7183f9"
+            }
+          },
+          {
+            "addresses": [
+              "10.244.0.12"
+            ],
+            "conditions": {
+              "ready": true,
+              "serving": true,
+              "terminating": false
+            },
+            "nodeName": "gitops-release-6d7dd9a15f-control-plane",
+            "targetRef": {
+              "kind": "Pod",
+              "name": "release-probe-56f69c497-k99kv",
+              "namespace": "release-lab",
+              "uid": "2b49ad0b-c737-40de-ba40-be9ef8f99e8f"
+            }
+          }
+        ],
+        "kind": "EndpointSlice",
+        "metadata": {
+          "creationTimestamp": "2026-11-29T04:37:47Z",
+          "generateName": "release-probe-",
+          "generation": 18,
+          "labels": {
+            "endpointslice.kubernetes.io/managed-by": "endpointslice-controller.k8s.io",
+            "kubernetes.io/service-name": "release-probe"
+          },
+          "name": "release-probe-m5d88",
+          "namespace": "release-lab",
+          "ownerReferences": [
+            {
+              "apiVersion": "v1",
+              "blockOwnerDeletion": true,
+              "controller": true,
+              "kind": "Service",
+              "name": "release-probe",
+              "uid": "3065ea92-8080-4d82-9a84-59313693931a"
+            }
+          ],
+          "resourceVersion": "1138",
+          "uid": "504f8478-45a4-4223-be17-bf5651c7f26e"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "protocol": "TCP"
+          }
+        ]
+      }
+    ],
+    "kind": "List",
+    "metadata": {
+      "resourceVersion": ""
+    }
+  }
+}

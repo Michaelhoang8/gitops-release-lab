@@ -1,0 +1,4397 @@
+{
+  "format_version": 1,
+  "executed_at_utc": "2026-11-29T04:39:15.992334+00:00",
+  "platform": "win32",
+  "cluster": "gitops-release-6d7dd9a15f",
+  "kubernetes_version": "v1.36.4",
+  "argocd_version": "v3.6.3",
+  "docker_engine": "29.0.1",
+  "elapsed_seconds": 143.08,
+  "success": true,
+  "error": null,
+  "cleanup_requested": true,
+  "source_kind": "local disposable Git fixture, real commits and real Kubernetes reconciliation",
+  "traffic_kind": "generated-local-test",
+  "phases": [
+    {
+      "name": "cluster-bootstrap",
+      "started_at_ms": 1.56
+    },
+    {
+      "name": "controller-install",
+      "started_at_ms": 27252.0
+    },
+    {
+      "name": "git-source-bootstrap",
+      "started_at_ms": 52802.21
+    },
+    {
+      "name": "baseline-v1",
+      "started_at_ms": 53846.94
+    },
+    {
+      "name": "admission-and-rbac",
+      "started_at_ms": 65781.35
+    },
+    {
+      "name": "release-v2",
+      "started_at_ms": 66961.86
+    },
+    {
+      "name": "drift-self-heal",
+      "started_at_ms": 78910.34
+    },
+    {
+      "name": "failed-readiness-rollout",
+      "started_at_ms": 81670.85
+    },
+    {
+      "name": "git-revert-recovery",
+      "started_at_ms": 121267.41
+    },
+    {
+      "name": "unsafe-git-revision",
+      "started_at_ms": 125965.75
+    },
+    {
+      "name": "policy-rejection-recovery",
+      "started_at_ms": 135469.25
+    },
+    {
+      "name": "cleanup",
+      "started_at_ms": 140485.93
+    }
+  ],
+  "revisions": [
+    {
+      "sha": "f27756c998c51c98abc22a906fd15eb5cef9e520",
+      "parents": [],
+      "message": "Initial healthy release",
+      "release": "v1",
+      "fail_readiness": false,
+      "unsafe": false,
+      "created_at": "2026-11-29T04:37:46.202871+00:00",
+      "manifest_sha256": "cd2538ff40cf96b100993f145f29662ebf957d15803fcf27f4834be0005aa1f3",
+      "manifest": {
+        "apiVersion": "v1",
+        "kind": "List",
+        "items": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "release-probe-code",
+              "namespace": "release-lab"
+            },
+            "data": {
+              "server.py": "\"\"\"A local release probe: no customer data, credentials or external dependencies.\"\"\"\n\nimport json\nimport os\nimport signal\nimport socket\nimport threading\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        failed = self.path == \"/ready\" and os.environ.get(\"FAIL_READINESS\") == \"true\"\n        status = 503 if failed else 200\n        body = json.dumps(\n            {\n                \"release\": os.environ.get(\"RELEASE_ID\", \"unknown\"),\n                \"pod\": socket.gethostname(),\n                \"ready\": not failed,\n                \"traffic\": \"generated-local-test\",\n            }\n        ).encode()\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def log_message(self, pattern, *args):\n        # Logs contain only controlled probe paths and local response codes.\n        print(pattern % args, flush=True)\n\n\nif __name__ == \"__main__\":\n    server = ThreadingHTTPServer((\"0.0.0.0\", 8080), Handler)\n    signal.signal(\n        signal.SIGTERM,\n        lambda *_: threading.Thread(target=server.shutdown, daemon=True).start(),\n    )\n    try:\n        server.serve_forever()\n    finally:\n        server.server_close()\n"
+            }
+          },
+          {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "selector": {
+                "app": "release-probe"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 8080,
+                  "targetPort": "http"
+                }
+              ]
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "replicas": 2,
+              "revisionHistoryLimit": 3,
+              "progressDeadlineSeconds": 35,
+              "minReadySeconds": 2,
+              "strategy": {
+                "type": "RollingUpdate",
+                "rollingUpdate": {
+                  "maxSurge": 1,
+                  "maxUnavailable": 0
+                }
+              },
+              "selector": {
+                "matchLabels": {
+                  "app": "release-probe"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "release-probe",
+                    "lab.gitops/traffic": "generated-local-test"
+                  }
+                },
+                "spec": {
+                  "automountServiceAccountToken": false,
+                  "terminationGracePeriodSeconds": 8,
+                  "securityContext": {
+                    "runAsNonRoot": true,
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "seccompProfile": {
+                      "type": "RuntimeDefault"
+                    }
+                  },
+                  "containers": [
+                    {
+                      "name": "probe",
+                      "image": "docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+                      "imagePullPolicy": "IfNotPresent",
+                      "command": [
+                        "python",
+                        "-B",
+                        "/app/server.py"
+                      ],
+                      "env": [
+                        {
+                          "name": "RELEASE_ID",
+                          "value": "v1"
+                        },
+                        {
+                          "name": "FAIL_READINESS",
+                          "value": "false"
+                        }
+                      ],
+                      "ports": [
+                        {
+                          "name": "http",
+                          "containerPort": 8080
+                        }
+                      ],
+                      "readinessProbe": {
+                        "httpGet": {
+                          "path": "/ready",
+                          "port": "http"
+                        },
+                        "periodSeconds": 2,
+                        "failureThreshold": 2
+                      },
+                      "livenessProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 5,
+                        "failureThreshold": 3
+                      },
+                      "startupProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 1,
+                        "failureThreshold": 30
+                      },
+                      "resources": {
+                        "requests": {
+                          "cpu": "20m",
+                          "memory": "24Mi"
+                        },
+                        "limits": {
+                          "cpu": "200m",
+                          "memory": "64Mi"
+                        }
+                      },
+                      "securityContext": {
+                        "allowPrivilegeEscalation": false,
+                        "readOnlyRootFilesystem": true,
+                        "capabilities": {
+                          "drop": [
+                            "ALL"
+                          ]
+                        }
+                      },
+                      "volumeMounts": [
+                        {
+                          "name": "code",
+                          "mountPath": "/app",
+                          "readOnly": true
+                        }
+                      ]
+                    }
+                  ],
+                  "volumes": [
+                    {
+                      "name": "code",
+                      "configMap": {
+                        "name": "release-probe-code"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "sha": "2d987ac635e58bec1cf8562430aedb126aa3d8b8",
+      "parents": [
+        "f27756c998c51c98abc22a906fd15eb5cef9e520"
+      ],
+      "message": "Release v2 with healthy probes",
+      "release": "v2",
+      "fail_readiness": false,
+      "unsafe": false,
+      "created_at": "2026-11-29T04:38:00.243166+00:00",
+      "manifest_sha256": "49cbf87e80245131e93f7d072bf158eb73b316ea3f7ceb3679547f59e8ae44a6",
+      "manifest": {
+        "apiVersion": "v1",
+        "kind": "List",
+        "items": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "release-probe-code",
+              "namespace": "release-lab"
+            },
+            "data": {
+              "server.py": "\"\"\"A local release probe: no customer data, credentials or external dependencies.\"\"\"\n\nimport json\nimport os\nimport signal\nimport socket\nimport threading\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        failed = self.path == \"/ready\" and os.environ.get(\"FAIL_READINESS\") == \"true\"\n        status = 503 if failed else 200\n        body = json.dumps(\n            {\n                \"release\": os.environ.get(\"RELEASE_ID\", \"unknown\"),\n                \"pod\": socket.gethostname(),\n                \"ready\": not failed,\n                \"traffic\": \"generated-local-test\",\n            }\n        ).encode()\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def log_message(self, pattern, *args):\n        # Logs contain only controlled probe paths and local response codes.\n        print(pattern % args, flush=True)\n\n\nif __name__ == \"__main__\":\n    server = ThreadingHTTPServer((\"0.0.0.0\", 8080), Handler)\n    signal.signal(\n        signal.SIGTERM,\n        lambda *_: threading.Thread(target=server.shutdown, daemon=True).start(),\n    )\n    try:\n        server.serve_forever()\n    finally:\n        server.server_close()\n"
+            }
+          },
+          {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "selector": {
+                "app": "release-probe"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 8080,
+                  "targetPort": "http"
+                }
+              ]
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "replicas": 2,
+              "revisionHistoryLimit": 3,
+              "progressDeadlineSeconds": 35,
+              "minReadySeconds": 2,
+              "strategy": {
+                "type": "RollingUpdate",
+                "rollingUpdate": {
+                  "maxSurge": 1,
+                  "maxUnavailable": 0
+                }
+              },
+              "selector": {
+                "matchLabels": {
+                  "app": "release-probe"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "release-probe",
+                    "lab.gitops/traffic": "generated-local-test"
+                  }
+                },
+                "spec": {
+                  "automountServiceAccountToken": false,
+                  "terminationGracePeriodSeconds": 8,
+                  "securityContext": {
+                    "runAsNonRoot": true,
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "seccompProfile": {
+                      "type": "RuntimeDefault"
+                    }
+                  },
+                  "containers": [
+                    {
+                      "name": "probe",
+                      "image": "docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+                      "imagePullPolicy": "IfNotPresent",
+                      "command": [
+                        "python",
+                        "-B",
+                        "/app/server.py"
+                      ],
+                      "env": [
+                        {
+                          "name": "RELEASE_ID",
+                          "value": "v2"
+                        },
+                        {
+                          "name": "FAIL_READINESS",
+                          "value": "false"
+                        }
+                      ],
+                      "ports": [
+                        {
+                          "name": "http",
+                          "containerPort": 8080
+                        }
+                      ],
+                      "readinessProbe": {
+                        "httpGet": {
+                          "path": "/ready",
+                          "port": "http"
+                        },
+                        "periodSeconds": 2,
+                        "failureThreshold": 2
+                      },
+                      "livenessProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 5,
+                        "failureThreshold": 3
+                      },
+                      "startupProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 1,
+                        "failureThreshold": 30
+                      },
+                      "resources": {
+                        "requests": {
+                          "cpu": "20m",
+                          "memory": "24Mi"
+                        },
+                        "limits": {
+                          "cpu": "200m",
+                          "memory": "64Mi"
+                        }
+                      },
+                      "securityContext": {
+                        "allowPrivilegeEscalation": false,
+                        "readOnlyRootFilesystem": true,
+                        "capabilities": {
+                          "drop": [
+                            "ALL"
+                          ]
+                        }
+                      },
+                      "volumeMounts": [
+                        {
+                          "name": "code",
+                          "mountPath": "/app",
+                          "readOnly": true
+                        }
+                      ]
+                    }
+                  ],
+                  "volumes": [
+                    {
+                      "name": "code",
+                      "configMap": {
+                        "name": "release-probe-code"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "sha": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "parents": [
+        "2d987ac635e58bec1cf8562430aedb126aa3d8b8"
+      ],
+      "message": "Inject failed readiness release",
+      "release": "v3-broken",
+      "fail_readiness": true,
+      "unsafe": false,
+      "created_at": "2026-11-29T04:38:15.006373+00:00",
+      "manifest_sha256": "c76d8b20349f380d565dcd9229c3742c6eae98a8ea2afb1b8cfe49eca1c3f558",
+      "manifest": {
+        "apiVersion": "v1",
+        "kind": "List",
+        "items": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "release-probe-code",
+              "namespace": "release-lab"
+            },
+            "data": {
+              "server.py": "\"\"\"A local release probe: no customer data, credentials or external dependencies.\"\"\"\n\nimport json\nimport os\nimport signal\nimport socket\nimport threading\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        failed = self.path == \"/ready\" and os.environ.get(\"FAIL_READINESS\") == \"true\"\n        status = 503 if failed else 200\n        body = json.dumps(\n            {\n                \"release\": os.environ.get(\"RELEASE_ID\", \"unknown\"),\n                \"pod\": socket.gethostname(),\n                \"ready\": not failed,\n                \"traffic\": \"generated-local-test\",\n            }\n        ).encode()\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def log_message(self, pattern, *args):\n        # Logs contain only controlled probe paths and local response codes.\n        print(pattern % args, flush=True)\n\n\nif __name__ == \"__main__\":\n    server = ThreadingHTTPServer((\"0.0.0.0\", 8080), Handler)\n    signal.signal(\n        signal.SIGTERM,\n        lambda *_: threading.Thread(target=server.shutdown, daemon=True).start(),\n    )\n    try:\n        server.serve_forever()\n    finally:\n        server.server_close()\n"
+            }
+          },
+          {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "selector": {
+                "app": "release-probe"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 8080,
+                  "targetPort": "http"
+                }
+              ]
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "replicas": 2,
+              "revisionHistoryLimit": 3,
+              "progressDeadlineSeconds": 35,
+              "minReadySeconds": 2,
+              "strategy": {
+                "type": "RollingUpdate",
+                "rollingUpdate": {
+                  "maxSurge": 1,
+                  "maxUnavailable": 0
+                }
+              },
+              "selector": {
+                "matchLabels": {
+                  "app": "release-probe"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "release-probe",
+                    "lab.gitops/traffic": "generated-local-test"
+                  }
+                },
+                "spec": {
+                  "automountServiceAccountToken": false,
+                  "terminationGracePeriodSeconds": 8,
+                  "securityContext": {
+                    "runAsNonRoot": true,
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "seccompProfile": {
+                      "type": "RuntimeDefault"
+                    }
+                  },
+                  "containers": [
+                    {
+                      "name": "probe",
+                      "image": "docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+                      "imagePullPolicy": "IfNotPresent",
+                      "command": [
+                        "python",
+                        "-B",
+                        "/app/server.py"
+                      ],
+                      "env": [
+                        {
+                          "name": "RELEASE_ID",
+                          "value": "v3-broken"
+                        },
+                        {
+                          "name": "FAIL_READINESS",
+                          "value": "true"
+                        }
+                      ],
+                      "ports": [
+                        {
+                          "name": "http",
+                          "containerPort": 8080
+                        }
+                      ],
+                      "readinessProbe": {
+                        "httpGet": {
+                          "path": "/ready",
+                          "port": "http"
+                        },
+                        "periodSeconds": 2,
+                        "failureThreshold": 2
+                      },
+                      "livenessProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 5,
+                        "failureThreshold": 3
+                      },
+                      "startupProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 1,
+                        "failureThreshold": 30
+                      },
+                      "resources": {
+                        "requests": {
+                          "cpu": "20m",
+                          "memory": "24Mi"
+                        },
+                        "limits": {
+                          "cpu": "200m",
+                          "memory": "64Mi"
+                        }
+                      },
+                      "securityContext": {
+                        "allowPrivilegeEscalation": false,
+                        "readOnlyRootFilesystem": true,
+                        "capabilities": {
+                          "drop": [
+                            "ALL"
+                          ]
+                        }
+                      },
+                      "volumeMounts": [
+                        {
+                          "name": "code",
+                          "mountPath": "/app",
+                          "readOnly": true
+                        }
+                      ]
+                    }
+                  ],
+                  "volumes": [
+                    {
+                      "name": "code",
+                      "configMap": {
+                        "name": "release-probe-code"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "sha": "e4434d014575c0be862f35b83d2135639003cb61",
+      "parents": [
+        "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3"
+      ],
+      "message": "Git revert of 7b7fa59a3c6c",
+      "release": "v2",
+      "reverts": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "created_at": "2026-11-29T04:38:54.443063+00:00",
+      "manifest": {
+        "apiVersion": "v1",
+        "kind": "List",
+        "items": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "release-probe-code",
+              "namespace": "release-lab"
+            },
+            "data": {
+              "server.py": "\"\"\"A local release probe: no customer data, credentials or external dependencies.\"\"\"\n\nimport json\nimport os\nimport signal\nimport socket\nimport threading\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        failed = self.path == \"/ready\" and os.environ.get(\"FAIL_READINESS\") == \"true\"\n        status = 503 if failed else 200\n        body = json.dumps(\n            {\n                \"release\": os.environ.get(\"RELEASE_ID\", \"unknown\"),\n                \"pod\": socket.gethostname(),\n                \"ready\": not failed,\n                \"traffic\": \"generated-local-test\",\n            }\n        ).encode()\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def log_message(self, pattern, *args):\n        # Logs contain only controlled probe paths and local response codes.\n        print(pattern % args, flush=True)\n\n\nif __name__ == \"__main__\":\n    server = ThreadingHTTPServer((\"0.0.0.0\", 8080), Handler)\n    signal.signal(\n        signal.SIGTERM,\n        lambda *_: threading.Thread(target=server.shutdown, daemon=True).start(),\n    )\n    try:\n        server.serve_forever()\n    finally:\n        server.server_close()\n"
+            }
+          },
+          {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "selector": {
+                "app": "release-probe"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 8080,
+                  "targetPort": "http"
+                }
+              ]
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "replicas": 2,
+              "revisionHistoryLimit": 3,
+              "progressDeadlineSeconds": 35,
+              "minReadySeconds": 2,
+              "strategy": {
+                "type": "RollingUpdate",
+                "rollingUpdate": {
+                  "maxSurge": 1,
+                  "maxUnavailable": 0
+                }
+              },
+              "selector": {
+                "matchLabels": {
+                  "app": "release-probe"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "release-probe",
+                    "lab.gitops/traffic": "generated-local-test"
+                  }
+                },
+                "spec": {
+                  "automountServiceAccountToken": false,
+                  "terminationGracePeriodSeconds": 8,
+                  "securityContext": {
+                    "runAsNonRoot": true,
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "seccompProfile": {
+                      "type": "RuntimeDefault"
+                    }
+                  },
+                  "containers": [
+                    {
+                      "name": "probe",
+                      "image": "docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+                      "imagePullPolicy": "IfNotPresent",
+                      "command": [
+                        "python",
+                        "-B",
+                        "/app/server.py"
+                      ],
+                      "env": [
+                        {
+                          "name": "RELEASE_ID",
+                          "value": "v2"
+                        },
+                        {
+                          "name": "FAIL_READINESS",
+                          "value": "false"
+                        }
+                      ],
+                      "ports": [
+                        {
+                          "name": "http",
+                          "containerPort": 8080
+                        }
+                      ],
+                      "readinessProbe": {
+                        "httpGet": {
+                          "path": "/ready",
+                          "port": "http"
+                        },
+                        "periodSeconds": 2,
+                        "failureThreshold": 2
+                      },
+                      "livenessProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 5,
+                        "failureThreshold": 3
+                      },
+                      "startupProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 1,
+                        "failureThreshold": 30
+                      },
+                      "resources": {
+                        "requests": {
+                          "cpu": "20m",
+                          "memory": "24Mi"
+                        },
+                        "limits": {
+                          "cpu": "200m",
+                          "memory": "64Mi"
+                        }
+                      },
+                      "securityContext": {
+                        "allowPrivilegeEscalation": false,
+                        "readOnlyRootFilesystem": true,
+                        "capabilities": {
+                          "drop": [
+                            "ALL"
+                          ]
+                        }
+                      },
+                      "volumeMounts": [
+                        {
+                          "name": "code",
+                          "mountPath": "/app",
+                          "readOnly": true
+                        }
+                      ]
+                    }
+                  ],
+                  "volumes": [
+                    {
+                      "name": "code",
+                      "configMap": {
+                        "name": "release-probe-code"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "manifest_sha256": "49cbf87e80245131e93f7d072bf158eb73b316ea3f7ceb3679547f59e8ae44a6"
+    },
+    {
+      "sha": "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6",
+      "parents": [
+        "e4434d014575c0be862f35b83d2135639003cb61"
+      ],
+      "message": "Inject mutable-image policy violation",
+      "release": "unsafe",
+      "fail_readiness": false,
+      "unsafe": true,
+      "created_at": "2026-11-29T04:38:59.226296+00:00",
+      "manifest_sha256": "3732584f657e504a0634ac5c67262f4be9339e646a131b18061cd0a67f9de884",
+      "manifest": {
+        "apiVersion": "v1",
+        "kind": "List",
+        "items": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "release-probe-code",
+              "namespace": "release-lab"
+            },
+            "data": {
+              "server.py": "\"\"\"A local release probe: no customer data, credentials or external dependencies.\"\"\"\n\nimport json\nimport os\nimport signal\nimport socket\nimport threading\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        failed = self.path == \"/ready\" and os.environ.get(\"FAIL_READINESS\") == \"true\"\n        status = 503 if failed else 200\n        body = json.dumps(\n            {\n                \"release\": os.environ.get(\"RELEASE_ID\", \"unknown\"),\n                \"pod\": socket.gethostname(),\n                \"ready\": not failed,\n                \"traffic\": \"generated-local-test\",\n            }\n        ).encode()\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def log_message(self, pattern, *args):\n        # Logs contain only controlled probe paths and local response codes.\n        print(pattern % args, flush=True)\n\n\nif __name__ == \"__main__\":\n    server = ThreadingHTTPServer((\"0.0.0.0\", 8080), Handler)\n    signal.signal(\n        signal.SIGTERM,\n        lambda *_: threading.Thread(target=server.shutdown, daemon=True).start(),\n    )\n    try:\n        server.serve_forever()\n    finally:\n        server.server_close()\n"
+            }
+          },
+          {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "selector": {
+                "app": "release-probe"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 8080,
+                  "targetPort": "http"
+                }
+              ]
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "replicas": 2,
+              "revisionHistoryLimit": 3,
+              "progressDeadlineSeconds": 35,
+              "minReadySeconds": 2,
+              "strategy": {
+                "type": "RollingUpdate",
+                "rollingUpdate": {
+                  "maxSurge": 1,
+                  "maxUnavailable": 0
+                }
+              },
+              "selector": {
+                "matchLabels": {
+                  "app": "release-probe"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "release-probe",
+                    "lab.gitops/traffic": "generated-local-test"
+                  }
+                },
+                "spec": {
+                  "automountServiceAccountToken": false,
+                  "terminationGracePeriodSeconds": 8,
+                  "securityContext": {
+                    "runAsNonRoot": true,
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "seccompProfile": {
+                      "type": "RuntimeDefault"
+                    }
+                  },
+                  "containers": [
+                    {
+                      "name": "probe",
+                      "image": "python:3.13-alpine",
+                      "imagePullPolicy": "IfNotPresent",
+                      "command": [
+                        "python",
+                        "-B",
+                        "/app/server.py"
+                      ],
+                      "env": [
+                        {
+                          "name": "RELEASE_ID",
+                          "value": "unsafe"
+                        },
+                        {
+                          "name": "FAIL_READINESS",
+                          "value": "false"
+                        }
+                      ],
+                      "ports": [
+                        {
+                          "name": "http",
+                          "containerPort": 8080
+                        }
+                      ],
+                      "readinessProbe": {
+                        "httpGet": {
+                          "path": "/ready",
+                          "port": "http"
+                        },
+                        "periodSeconds": 2,
+                        "failureThreshold": 2
+                      },
+                      "livenessProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 5,
+                        "failureThreshold": 3
+                      },
+                      "startupProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 1,
+                        "failureThreshold": 30
+                      },
+                      "resources": {
+                        "requests": {
+                          "cpu": "20m",
+                          "memory": "24Mi"
+                        },
+                        "limits": {
+                          "cpu": "200m",
+                          "memory": "64Mi"
+                        }
+                      },
+                      "securityContext": {
+                        "allowPrivilegeEscalation": false,
+                        "readOnlyRootFilesystem": true,
+                        "capabilities": {
+                          "drop": [
+                            "ALL"
+                          ]
+                        }
+                      },
+                      "volumeMounts": [
+                        {
+                          "name": "code",
+                          "mountPath": "/app",
+                          "readOnly": true
+                        }
+                      ]
+                    }
+                  ],
+                  "volumes": [
+                    {
+                      "name": "code",
+                      "configMap": {
+                        "name": "release-probe-code"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "sha": "c66f12ab0987522d1294ab08a3b0fc9ed03edec8",
+      "parents": [
+        "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6"
+      ],
+      "message": "Git revert of e08a91fc83fb",
+      "release": "v2",
+      "reverts": "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6",
+      "created_at": "2026-11-29T04:39:08.684637+00:00",
+      "manifest": {
+        "apiVersion": "v1",
+        "kind": "List",
+        "items": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {
+              "name": "release-probe-code",
+              "namespace": "release-lab"
+            },
+            "data": {
+              "server.py": "\"\"\"A local release probe: no customer data, credentials or external dependencies.\"\"\"\n\nimport json\nimport os\nimport signal\nimport socket\nimport threading\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\n\nclass Handler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        failed = self.path == \"/ready\" and os.environ.get(\"FAIL_READINESS\") == \"true\"\n        status = 503 if failed else 200\n        body = json.dumps(\n            {\n                \"release\": os.environ.get(\"RELEASE_ID\", \"unknown\"),\n                \"pod\": socket.gethostname(),\n                \"ready\": not failed,\n                \"traffic\": \"generated-local-test\",\n            }\n        ).encode()\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def log_message(self, pattern, *args):\n        # Logs contain only controlled probe paths and local response codes.\n        print(pattern % args, flush=True)\n\n\nif __name__ == \"__main__\":\n    server = ThreadingHTTPServer((\"0.0.0.0\", 8080), Handler)\n    signal.signal(\n        signal.SIGTERM,\n        lambda *_: threading.Thread(target=server.shutdown, daemon=True).start(),\n    )\n    try:\n        server.serve_forever()\n    finally:\n        server.server_close()\n"
+            }
+          },
+          {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "selector": {
+                "app": "release-probe"
+              },
+              "ports": [
+                {
+                  "name": "http",
+                  "port": 8080,
+                  "targetPort": "http"
+                }
+              ]
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {
+              "name": "release-probe",
+              "namespace": "release-lab"
+            },
+            "spec": {
+              "replicas": 2,
+              "revisionHistoryLimit": 3,
+              "progressDeadlineSeconds": 35,
+              "minReadySeconds": 2,
+              "strategy": {
+                "type": "RollingUpdate",
+                "rollingUpdate": {
+                  "maxSurge": 1,
+                  "maxUnavailable": 0
+                }
+              },
+              "selector": {
+                "matchLabels": {
+                  "app": "release-probe"
+                }
+              },
+              "template": {
+                "metadata": {
+                  "labels": {
+                    "app": "release-probe",
+                    "lab.gitops/traffic": "generated-local-test"
+                  }
+                },
+                "spec": {
+                  "automountServiceAccountToken": false,
+                  "terminationGracePeriodSeconds": 8,
+                  "securityContext": {
+                    "runAsNonRoot": true,
+                    "runAsUser": 10001,
+                    "runAsGroup": 10001,
+                    "seccompProfile": {
+                      "type": "RuntimeDefault"
+                    }
+                  },
+                  "containers": [
+                    {
+                      "name": "probe",
+                      "image": "docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+                      "imagePullPolicy": "IfNotPresent",
+                      "command": [
+                        "python",
+                        "-B",
+                        "/app/server.py"
+                      ],
+                      "env": [
+                        {
+                          "name": "RELEASE_ID",
+                          "value": "v2"
+                        },
+                        {
+                          "name": "FAIL_READINESS",
+                          "value": "false"
+                        }
+                      ],
+                      "ports": [
+                        {
+                          "name": "http",
+                          "containerPort": 8080
+                        }
+                      ],
+                      "readinessProbe": {
+                        "httpGet": {
+                          "path": "/ready",
+                          "port": "http"
+                        },
+                        "periodSeconds": 2,
+                        "failureThreshold": 2
+                      },
+                      "livenessProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 5,
+                        "failureThreshold": 3
+                      },
+                      "startupProbe": {
+                        "httpGet": {
+                          "path": "/health",
+                          "port": "http"
+                        },
+                        "periodSeconds": 1,
+                        "failureThreshold": 30
+                      },
+                      "resources": {
+                        "requests": {
+                          "cpu": "20m",
+                          "memory": "24Mi"
+                        },
+                        "limits": {
+                          "cpu": "200m",
+                          "memory": "64Mi"
+                        }
+                      },
+                      "securityContext": {
+                        "allowPrivilegeEscalation": false,
+                        "readOnlyRootFilesystem": true,
+                        "capabilities": {
+                          "drop": [
+                            "ALL"
+                          ]
+                        }
+                      },
+                      "volumeMounts": [
+                        {
+                          "name": "code",
+                          "mountPath": "/app",
+                          "readOnly": true
+                        }
+                      ]
+                    }
+                  ],
+                  "volumes": [
+                    {
+                      "name": "code",
+                      "configMap": {
+                        "name": "release-probe-code"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "manifest_sha256": "49cbf87e80245131e93f7d072bf158eb73b316ea3f7ceb3679547f59e8ae44a6"
+    }
+  ],
+  "observations": [
+    {
+      "sequence": 1,
+      "at_ms": 54326.34,
+      "phase": "baseline-v1",
+      "utc": "2026-11-29T04:37:47.242850+00:00",
+      "git_revision": null,
+      "sync": "Unknown",
+      "health": "Unknown",
+      "operation": null,
+      "operation_message": null,
+      "desired_replicas": 0,
+      "ready_replicas": 0,
+      "updated_replicas": 0,
+      "available_replicas": 0,
+      "deployment_conditions": [],
+      "pods": [],
+      "ready_endpoints": []
+    },
+    {
+      "sequence": 2,
+      "at_ms": 56638.6,
+      "phase": "baseline-v1",
+      "utc": "2026-11-29T04:37:49.555108+00:00",
+      "git_revision": "f27756c998c51c98abc22a906fd15eb5cef9e520",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 0,
+      "updated_replicas": 2,
+      "available_replicas": 0,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:37:47Z",
+          "message": "Deployment does not have minimum availability.",
+          "reason": "MinimumReplicasUnavailable",
+          "status": "False",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:37:47Z",
+          "message": "ReplicaSet \"release-probe-749d647fdd\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-749d647fdd-dsvw5",
+          "phase": "Pending",
+          "ready": false,
+          "release": "v1",
+          "image_ids": [
+            ""
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-h94mk",
+          "phase": "Pending",
+          "ready": false,
+          "release": "v1",
+          "image_ids": [
+            ""
+          ]
+        }
+      ],
+      "ready_endpoints": []
+    },
+    {
+      "sequence": 3,
+      "at_ms": 58960.85,
+      "phase": "baseline-v1",
+      "utc": "2026-11-29T04:37:51.877358+00:00",
+      "git_revision": "f27756c998c51c98abc22a906fd15eb5cef9e520",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 0,
+      "updated_replicas": 2,
+      "available_replicas": 0,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:37:47Z",
+          "message": "Deployment does not have minimum availability.",
+          "reason": "MinimumReplicasUnavailable",
+          "status": "False",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:37:47Z",
+          "message": "ReplicaSet \"release-probe-749d647fdd\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-749d647fdd-dsvw5",
+          "phase": "Running",
+          "ready": false,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-h94mk",
+          "phase": "Running",
+          "ready": false,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": []
+    },
+    {
+      "sequence": 4,
+      "at_ms": 61286.74,
+      "phase": "baseline-v1",
+      "utc": "2026-11-29T04:37:54.203248+00:00",
+      "git_revision": "f27756c998c51c98abc22a906fd15eb5cef9e520",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 1,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:37:47Z",
+          "message": "Deployment does not have minimum availability.",
+          "reason": "MinimumReplicasUnavailable",
+          "status": "False",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:37:54Z",
+          "message": "ReplicaSet \"release-probe-749d647fdd\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-749d647fdd-dsvw5",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-h94mk",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-749d647fdd-h94mk",
+        "release-probe-749d647fdd-dsvw5"
+      ]
+    },
+    {
+      "sequence": 5,
+      "at_ms": 63593.18,
+      "phase": "baseline-v1",
+      "utc": "2026-11-29T04:37:56.509694+00:00",
+      "git_revision": "f27756c998c51c98abc22a906fd15eb5cef9e520",
+      "sync": "Synced",
+      "health": "Healthy",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:55Z",
+          "lastUpdateTime": "2026-11-29T04:37:55Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:37:55Z",
+          "message": "ReplicaSet \"release-probe-749d647fdd\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-749d647fdd-dsvw5",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-h94mk",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-749d647fdd-h94mk",
+        "release-probe-749d647fdd-dsvw5"
+      ]
+    },
+    {
+      "sequence": 6,
+      "at_ms": 67766.73,
+      "phase": "release-v2",
+      "utc": "2026-11-29T04:38:00.683239+00:00",
+      "git_revision": "f27756c998c51c98abc22a906fd15eb5cef9e520",
+      "sync": "Synced",
+      "health": "Healthy",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:55Z",
+          "lastUpdateTime": "2026-11-29T04:37:55Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:37:55Z",
+          "message": "ReplicaSet \"release-probe-749d647fdd\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-749d647fdd-dsvw5",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-h94mk",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-749d647fdd-h94mk",
+        "release-probe-749d647fdd-dsvw5"
+      ]
+    },
+    {
+      "sequence": 7,
+      "at_ms": 70092.65,
+      "phase": "release-v2",
+      "utc": "2026-11-29T04:38:03.009166+00:00",
+      "git_revision": "2d987ac635e58bec1cf8562430aedb126aa3d8b8",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:55Z",
+          "lastUpdateTime": "2026-11-29T04:37:55Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:00Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": false,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-dsvw5",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-h94mk",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-749d647fdd-h94mk",
+        "release-probe-749d647fdd-dsvw5"
+      ]
+    },
+    {
+      "sequence": 8,
+      "at_ms": 72469.32,
+      "phase": "release-v2",
+      "utc": "2026-11-29T04:38:05.385836+00:00",
+      "git_revision": "2d987ac635e58bec1cf8562430aedb126aa3d8b8",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:55Z",
+          "lastUpdateTime": "2026-11-29T04:37:55Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:05Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Pending",
+          "ready": false,
+          "release": "v2",
+          "image_ids": [
+            ""
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-dsvw5",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-h94mk",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-749d647fdd-dsvw5",
+        "release-probe-56f69c497-q4lq6"
+      ]
+    },
+    {
+      "sequence": 9,
+      "at_ms": 74787.34,
+      "phase": "release-v2",
+      "utc": "2026-11-29T04:38:07.703848+00:00",
+      "git_revision": "2d987ac635e58bec1cf8562430aedb126aa3d8b8",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:55Z",
+          "lastUpdateTime": "2026-11-29T04:37:55Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:05Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": false,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-749d647fdd-dsvw5",
+          "phase": "Running",
+          "ready": true,
+          "release": "v1",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-749d647fdd-dsvw5",
+        "release-probe-56f69c497-q4lq6"
+      ]
+    },
+    {
+      "sequence": 10,
+      "at_ms": 77095.89,
+      "phase": "release-v2",
+      "utc": "2026-11-29T04:38:10.012404+00:00",
+      "git_revision": "2d987ac635e58bec1cf8562430aedb126aa3d8b8",
+      "sync": "Synced",
+      "health": "Healthy",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:55Z",
+          "lastUpdateTime": "2026-11-29T04:37:55Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:09Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 11,
+      "at_ms": 79359.83,
+      "phase": "drift-self-heal",
+      "utc": "2026-11-29T04:38:12.276337+00:00",
+      "git_revision": "2d987ac635e58bec1cf8562430aedb126aa3d8b8",
+      "sync": "Synced",
+      "health": "Healthy",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 3,
+      "ready_replicas": 2,
+      "updated_replicas": 3,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:09Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:11Z",
+          "lastUpdateTime": "2026-11-29T04:38:11Z",
+          "message": "Deployment does not have minimum availability.",
+          "reason": "MinimumReplicasUnavailable",
+          "status": "False",
+          "type": "Available"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-zsq4h",
+          "phase": "Pending",
+          "ready": false,
+          "release": "v2",
+          "image_ids": [
+            ""
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 12,
+      "at_ms": 81669.48,
+      "phase": "drift-self-heal",
+      "utc": "2026-11-29T04:38:14.585997+00:00",
+      "git_revision": "2d987ac635e58bec1cf8562430aedb126aa3d8b8",
+      "sync": "Synced",
+      "health": "Healthy",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:09Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-zsq4h",
+          "phase": "Running",
+          "ready": false,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 13,
+      "at_ms": 82516.46,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:15.432970+00:00",
+      "git_revision": "2d987ac635e58bec1cf8562430aedb126aa3d8b8",
+      "sync": "Synced",
+      "health": "Healthy",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:09Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-zsq4h",
+          "phase": "Running",
+          "ready": false,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 14,
+      "at_ms": 84830.13,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:17.746658+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-zsq4h",
+          "phase": "Running",
+          "ready": false,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 15,
+      "at_ms": 87137.8,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:20.054312+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-zsq4h",
+          "phase": "Running",
+          "ready": false,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 16,
+      "at_ms": 89449.49,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:22.366005+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 17,
+      "at_ms": 91758.11,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:24.674620+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 18,
+      "at_ms": 94082.0,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:26.998510+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 19,
+      "at_ms": 96390.95,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:29.307464+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 20,
+      "at_ms": 98710.13,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:31.626642+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 21,
+      "at_ms": 101029.22,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:33.945733+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 22,
+      "at_ms": 103335.03,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:36.251542+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 23,
+      "at_ms": 105643.77,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:38.560282+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 24,
+      "at_ms": 107952.14,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:40.868652+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 25,
+      "at_ms": 110283.37,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:43.199883+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 26,
+      "at_ms": 112598.63,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:45.515139+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 27,
+      "at_ms": 114910.87,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:47.827380+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 28,
+      "at_ms": 117262.5,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:50.179018+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Progressing",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:37:47Z",
+          "lastUpdateTime": "2026-11-29T04:38:15Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" is progressing.",
+          "reason": "ReplicaSetUpdated",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 29,
+      "at_ms": 119573.55,
+      "phase": "failed-readiness-rollout",
+      "utc": "2026-11-29T04:38:52.490062+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Degraded",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:50Z",
+          "lastUpdateTime": "2026-11-29T04:38:50Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" has timed out progressing.",
+          "reason": "ProgressDeadlineExceeded",
+          "status": "False",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 30,
+      "at_ms": 121946.8,
+      "phase": "git-revert-recovery",
+      "utc": "2026-11-29T04:38:54.863311+00:00",
+      "git_revision": "7b7fa59a3c6cccb1e4f88b247639bf7f21721ae3",
+      "sync": "Synced",
+      "health": "Degraded",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 1,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:50Z",
+          "lastUpdateTime": "2026-11-29T04:38:50Z",
+          "message": "ReplicaSet \"release-probe-c74d5bf79\" has timed out progressing.",
+          "reason": "ProgressDeadlineExceeded",
+          "status": "False",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-c74d5bf79-pxtkz",
+          "phase": "Running",
+          "ready": false,
+          "release": "v3-broken",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 31,
+      "at_ms": 124274.99,
+      "phase": "git-revert-recovery",
+      "utc": "2026-11-29T04:38:57.191501+00:00",
+      "git_revision": "e4434d014575c0be862f35b83d2135639003cb61",
+      "sync": "Synced",
+      "health": "Healthy",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:54Z",
+          "lastUpdateTime": "2026-11-29T04:38:54Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 32,
+      "at_ms": 126741.4,
+      "phase": "unsafe-git-revision",
+      "utc": "2026-11-29T04:38:59.657913+00:00",
+      "git_revision": "e4434d014575c0be862f35b83d2135639003cb61",
+      "sync": "Synced",
+      "health": "Healthy",
+      "operation": "Succeeded",
+      "operation_message": "successfully synced (all tasks run)",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:54Z",
+          "lastUpdateTime": "2026-11-29T04:38:54Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 33,
+      "at_ms": 129060.49,
+      "phase": "unsafe-git-revision",
+      "utc": "2026-11-29T04:39:01.977000+00:00",
+      "git_revision": "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6",
+      "sync": "OutOfSync",
+      "health": "Healthy",
+      "operation": "Running",
+      "operation_message": "one or more synchronization tasks completed unsuccessfully, reason: error when patching \"/dev/shm/1207494140\": deployments.apps \"release-probe\" is forbidden: ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: release images must be pinned by digest. Retrying attempt #1 at 2026-11-29T04:39:02Z.",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:54Z",
+          "lastUpdateTime": "2026-11-29T04:38:54Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 34,
+      "at_ms": 131389.55,
+      "phase": "unsafe-git-revision",
+      "utc": "2026-11-29T04:39:04.306064+00:00",
+      "git_revision": "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6",
+      "sync": "OutOfSync",
+      "health": "Healthy",
+      "operation": "Running",
+      "operation_message": "one or more synchronization tasks completed unsuccessfully, reason: error when patching \"/dev/shm/1207494140\": deployments.apps \"release-probe\" is forbidden: ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: release images must be pinned by digest. Retrying attempt #1 at 2026-11-29T04:39:02Z.",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:54Z",
+          "lastUpdateTime": "2026-11-29T04:38:54Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 35,
+      "at_ms": 133766.24,
+      "phase": "unsafe-git-revision",
+      "utc": "2026-11-29T04:39:06.682748+00:00",
+      "git_revision": "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6",
+      "sync": "OutOfSync",
+      "health": "Healthy",
+      "operation": "Failed",
+      "operation_message": "one or more synchronization tasks completed unsuccessfully, reason: error when patching \"/dev/shm/3494880086\": deployments.apps \"release-probe\" is forbidden: ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: release images must be pinned by digest (retried 1 times).",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:54Z",
+          "lastUpdateTime": "2026-11-29T04:38:54Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 36,
+      "at_ms": 136165.84,
+      "phase": "policy-rejection-recovery",
+      "utc": "2026-11-29T04:39:09.082347+00:00",
+      "git_revision": "e08a91fc83fbb52245da1fa7ef2b0c41855ffba6",
+      "sync": "OutOfSync",
+      "health": "Healthy",
+      "operation": "Failed",
+      "operation_message": "one or more synchronization tasks completed unsuccessfully, reason: error when patching \"/dev/shm/3494880086\": deployments.apps \"release-probe\" is forbidden: ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: release images must be pinned by digest (retried 1 times).",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:54Z",
+          "lastUpdateTime": "2026-11-29T04:38:54Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    },
+    {
+      "sequence": 37,
+      "at_ms": 138547.3,
+      "phase": "policy-rejection-recovery",
+      "utc": "2026-11-29T04:39:11.463816+00:00",
+      "git_revision": "c66f12ab0987522d1294ab08a3b0fc9ed03edec8",
+      "sync": "Synced",
+      "health": "Healthy",
+      "operation": "Failed",
+      "operation_message": "one or more synchronization tasks completed unsuccessfully, reason: error when patching \"/dev/shm/3494880086\": deployments.apps \"release-probe\" is forbidden: ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: release images must be pinned by digest (retried 1 times).",
+      "desired_replicas": 2,
+      "ready_replicas": 2,
+      "updated_replicas": 2,
+      "available_replicas": 2,
+      "deployment_conditions": [
+        {
+          "lastTransitionTime": "2026-11-29T04:38:12Z",
+          "lastUpdateTime": "2026-11-29T04:38:12Z",
+          "message": "Deployment has minimum availability.",
+          "reason": "MinimumReplicasAvailable",
+          "status": "True",
+          "type": "Available"
+        },
+        {
+          "lastTransitionTime": "2026-11-29T04:38:54Z",
+          "lastUpdateTime": "2026-11-29T04:38:54Z",
+          "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+          "reason": "NewReplicaSetAvailable",
+          "status": "True",
+          "type": "Progressing"
+        }
+      ],
+      "pods": [
+        {
+          "name": "release-probe-56f69c497-k99kv",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        },
+        {
+          "name": "release-probe-56f69c497-q4lq6",
+          "phase": "Running",
+          "ready": true,
+          "release": "v2",
+          "image_ids": [
+            "docker.io/library/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+          ]
+        }
+      ],
+      "ready_endpoints": [
+        "release-probe-56f69c497-q4lq6",
+        "release-probe-56f69c497-k99kv"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "Docker is an actual Linux engine",
+      "passed": true,
+      "phase": "cluster-bootstrap",
+      "details": null
+    },
+    {
+      "name": "All Kubernetes commands target the explicit owned context",
+      "passed": true,
+      "phase": "cluster-bootstrap",
+      "details": null
+    },
+    {
+      "name": "Global kubeconfig was not changed by cluster creation",
+      "passed": true,
+      "phase": "cluster-bootstrap",
+      "details": null
+    },
+    {
+      "name": "Admission policy CEL expressions passed server type checking",
+      "passed": true,
+      "phase": "controller-install",
+      "details": null
+    },
+    {
+      "name": "Baseline has two ready service endpoints",
+      "passed": true,
+      "phase": "baseline-v1",
+      "details": null
+    },
+    {
+      "name": "Twelve actual Service requests returned v1 in baseline-v1",
+      "passed": true,
+      "phase": "baseline-v1",
+      "details": null
+    },
+    {
+      "name": "Known-safe Deployment passes actual server-side admission",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Admission rejects mutable-image",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Admission rejects missing-readiness",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Admission rejects missing-resource-bounds",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Admission rejects writable-root",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Admission rejects excess-replicas",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Admission rejects mutable-init-image",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Scale subresource cannot bypass the replica admission cap",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Pod Security Admission rejects a privileged Pod",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Authenticated reader list-pods: HTTP 200",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Authenticated reader patch-deployment: HTTP 403",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Authenticated reader list-secrets: HTTP 403",
+      "passed": true,
+      "phase": "admission-and-rbac",
+      "details": null
+    },
+    {
+      "name": "Git v2 reconciles to ready v2 pods",
+      "passed": true,
+      "phase": "release-v2",
+      "details": null
+    },
+    {
+      "name": "Twelve actual Service requests returned v2 in release-v2",
+      "passed": true,
+      "phase": "release-v2",
+      "details": null
+    },
+    {
+      "name": "Kubernetes API acknowledged live replica drift to three",
+      "passed": true,
+      "phase": "drift-self-heal",
+      "details": null
+    },
+    {
+      "name": "Argo CD self-healed drift without a new Git revision",
+      "passed": true,
+      "phase": "drift-self-heal",
+      "details": null
+    },
+    {
+      "name": "Failed rollout reached Kubernetes ProgressDeadlineExceeded",
+      "passed": true,
+      "phase": "failed-readiness-rollout",
+      "details": null
+    },
+    {
+      "name": "Old v2 replicas remained the only ready endpoints during failed rollout",
+      "passed": true,
+      "phase": "failed-readiness-rollout",
+      "details": null
+    },
+    {
+      "name": "Broken release never became ready",
+      "passed": true,
+      "phase": "failed-readiness-rollout",
+      "details": null
+    },
+    {
+      "name": "Twelve actual Service requests returned v2 in failed-readiness-rollout",
+      "passed": true,
+      "phase": "failed-readiness-rollout",
+      "details": null
+    },
+    {
+      "name": "Recovery Git commit restored healthy v2",
+      "passed": true,
+      "phase": "git-revert-recovery",
+      "details": null
+    },
+    {
+      "name": "Recovery is a new Git revert commit, not a manual cluster rollback",
+      "passed": true,
+      "phase": "git-revert-recovery",
+      "details": null
+    },
+    {
+      "name": "Twelve actual Service requests returned v2 in git-revert-recovery",
+      "passed": true,
+      "phase": "git-revert-recovery",
+      "details": null
+    },
+    {
+      "name": "Rejected Git revision left healthy workload replicas running",
+      "passed": true,
+      "phase": "unsafe-git-revision",
+      "details": null
+    },
+    {
+      "name": "Twelve actual Service requests returned v2 in unsafe-git-revision",
+      "passed": true,
+      "phase": "unsafe-git-revision",
+      "details": null
+    },
+    {
+      "name": "Reverting the rejected Git revision restored Synced and Healthy",
+      "passed": true,
+      "phase": "policy-rejection-recovery",
+      "details": null
+    },
+    {
+      "name": "Twelve actual Service requests returned v2 in policy-rejection-recovery",
+      "passed": true,
+      "phase": "policy-rejection-recovery",
+      "details": null
+    },
+    {
+      "name": "Owned Git server and kind node are absent after cleanup",
+      "phase": "cleanup",
+      "passed": true
+    },
+    {
+      "name": "Global kubeconfig unchanged through final cleanup",
+      "phase": "cleanup",
+      "passed": true
+    }
+  ],
+  "admission": [
+    {
+      "mutation": "mutable-image",
+      "exit_code": 1,
+      "response": "The deployments \"release-probe\" is invalid: : ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: release images must be pinned by digest\n"
+    },
+    {
+      "mutation": "missing-readiness",
+      "exit_code": 1,
+      "response": "The deployments \"release-probe\" is invalid: : ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: readiness and liveness probes are required\n"
+    },
+    {
+      "mutation": "missing-resource-bounds",
+      "exit_code": 1,
+      "response": "The deployments \"release-probe\" is invalid: : ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: resource requests and limits are required\n"
+    },
+    {
+      "mutation": "writable-root",
+      "exit_code": 1,
+      "response": "The deployments \"release-probe\" is invalid: : ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: root filesystems must be read-only\n"
+    },
+    {
+      "mutation": "excess-replicas",
+      "exit_code": 1,
+      "response": "The deployments \"release-probe\" is invalid: : ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: local release replicas are capped at three\n"
+    },
+    {
+      "mutation": "mutable-init-image",
+      "exit_code": 1,
+      "response": "Warning: would violate PodSecurity \"restricted:v1.36\": allowPrivilegeEscalation != false (container \"init\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"init\" must set securityContext.capabilities.drop=[\"ALL\"])\nThe deployments \"release-probe\" is invalid: : ValidatingAdmissionPolicy 'release-lab-contract' with binding 'release-lab-contract' denied request: init-container images must be pinned by digest\n"
+    },
+    {
+      "mutation": "scale-subresource-bypass",
+      "exit_code": 1,
+      "response": "The deployments \"release-probe\" is invalid: : ValidatingAdmissionPolicy 'release-lab-scale-contract' with binding 'release-lab-scale-contract' denied request: scale subresource replicas are capped at three\n"
+    },
+    {
+      "mutation": "privileged-pod",
+      "exit_code": 1,
+      "response": "The Pod \"unsafe-privileged\" is invalid: spec.containers[0].securityContext: Invalid value: {\"Capabilities\":{\"Add\":null,\"Drop\":[\"ALL\"]},\"Privileged\":true,\"SELinuxOptions\":null,\"WindowsOptions\":null,\"RunAsUser\":null,\"RunAsGroup\":null,\"RunAsNonRoot\":null,\"ReadOnlyRootFilesystem\":true,\"AllowPrivilegeEscalation\":false,\"ProcMount\":null,\"SeccompProfile\":null,\"AppArmorProfile\":null}: cannot set `allowPrivilegeEscalation` to false and `privileged` to true\n"
+    }
+  ],
+  "rbac": [
+    {
+      "operation": "list-pods",
+      "http_status": 200,
+      "identity": "system:serviceaccount:release-lab:release-reader",
+      "message": "Pod list returned"
+    },
+    {
+      "operation": "patch-deployment",
+      "http_status": 403,
+      "identity": "system:serviceaccount:release-lab:release-reader",
+      "message": "deployments.apps \"release-probe\" is forbidden: User \"system:serviceaccount:release-lab:release-reader\" cannot patch resource \"deployments\" in API group \"apps\" in the namespace \"release-lab\""
+    },
+    {
+      "operation": "list-secrets",
+      "http_status": 403,
+      "identity": "system:serviceaccount:release-lab:release-reader",
+      "message": "secrets is forbidden: User \"system:serviceaccount:release-lab:release-reader\" cannot list resource \"secrets\" in API group \"\" in the namespace \"release-lab\""
+    }
+  ],
+  "traffic": [
+    {
+      "phase": "baseline-v1",
+      "at_ms": 65781.35,
+      "expected_release": "v1",
+      "source_pod": "release-probe-749d647fdd-dsvw5",
+      "responses": [
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-dsvw5",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-h94mk",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-h94mk",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-h94mk",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-dsvw5",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-dsvw5",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-h94mk",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-h94mk",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-h94mk",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-dsvw5",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-dsvw5",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v1",
+          "pod": "release-probe-749d647fdd-h94mk",
+          "ready": true,
+          "traffic": "generated-local-test"
+        }
+      ]
+    },
+    {
+      "phase": "release-v2",
+      "at_ms": 78910.34,
+      "expected_release": "v2",
+      "source_pod": "release-probe-56f69c497-k99kv",
+      "responses": [
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        }
+      ]
+    },
+    {
+      "phase": "failed-readiness-rollout",
+      "at_ms": 121267.41,
+      "expected_release": "v2",
+      "source_pod": "release-probe-56f69c497-k99kv",
+      "responses": [
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        }
+      ]
+    },
+    {
+      "phase": "git-revert-recovery",
+      "at_ms": 125965.75,
+      "expected_release": "v2",
+      "source_pod": "release-probe-56f69c497-k99kv",
+      "responses": [
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        }
+      ]
+    },
+    {
+      "phase": "unsafe-git-revision",
+      "at_ms": 135469.25,
+      "expected_release": "v2",
+      "source_pod": "release-probe-56f69c497-k99kv",
+      "responses": [
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        }
+      ]
+    },
+    {
+      "phase": "policy-rejection-recovery",
+      "at_ms": 140388.16,
+      "expected_release": "v2",
+      "source_pod": "release-probe-56f69c497-k99kv",
+      "responses": [
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-q4lq6",
+          "ready": true,
+          "traffic": "generated-local-test"
+        },
+        {
+          "release": "v2",
+          "pod": "release-probe-56f69c497-k99kv",
+          "ready": true,
+          "traffic": "generated-local-test"
+        }
+      ]
+    }
+  ],
+  "drift": {
+    "patch_response": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "annotations": {
+          "argocd.argoproj.io/tracking-id": "release-probe:apps/Deployment:release-lab/release-probe",
+          "deployment.kubernetes.io/revision": "2",
+          "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"apps/v1\",\"kind\":\"Deployment\",\"metadata\":{\"annotations\":{\"argocd.argoproj.io/tracking-id\":\"release-probe:apps/Deployment:release-lab/release-probe\"},\"name\":\"release-probe\",\"namespace\":\"release-lab\"},\"spec\":{\"minReadySeconds\":2,\"progressDeadlineSeconds\":35,\"replicas\":2,\"revisionHistoryLimit\":3,\"selector\":{\"matchLabels\":{\"app\":\"release-probe\"}},\"strategy\":{\"rollingUpdate\":{\"maxSurge\":1,\"maxUnavailable\":0},\"type\":\"RollingUpdate\"},\"template\":{\"metadata\":{\"labels\":{\"app\":\"release-probe\",\"lab.gitops/traffic\":\"generated-local-test\"}},\"spec\":{\"automountServiceAccountToken\":false,\"containers\":[{\"command\":[\"python\",\"-B\",\"/app/server.py\"],\"env\":[{\"name\":\"RELEASE_ID\",\"value\":\"v2\"},{\"name\":\"FAIL_READINESS\",\"value\":\"false\"}],\"image\":\"docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e\",\"imagePullPolicy\":\"IfNotPresent\",\"livenessProbe\":{\"failureThreshold\":3,\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"periodSeconds\":5},\"name\":\"probe\",\"ports\":[{\"containerPort\":8080,\"name\":\"http\"}],\"readinessProbe\":{\"failureThreshold\":2,\"httpGet\":{\"path\":\"/ready\",\"port\":\"http\"},\"periodSeconds\":2},\"resources\":{\"limits\":{\"cpu\":\"200m\",\"memory\":\"64Mi\"},\"requests\":{\"cpu\":\"20m\",\"memory\":\"24Mi\"}},\"securityContext\":{\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"readOnlyRootFilesystem\":true},\"startupProbe\":{\"failureThreshold\":30,\"httpGet\":{\"path\":\"/health\",\"port\":\"http\"},\"periodSeconds\":1},\"volumeMounts\":[{\"mountPath\":\"/app\",\"name\":\"code\",\"readOnly\":true}]}],\"securityContext\":{\"runAsGroup\":10001,\"runAsNonRoot\":true,\"runAsUser\":10001,\"seccompProfile\":{\"type\":\"RuntimeDefault\"}},\"terminationGracePeriodSeconds\":8,\"volumes\":[{\"configMap\":{\"name\":\"release-probe-code\"},\"name\":\"code\"}]}}}}\n"
+        },
+        "creationTimestamp": "2026-11-29T04:37:47Z",
+        "generation": 3,
+        "name": "release-probe",
+        "namespace": "release-lab",
+        "resourceVersion": "925",
+        "uid": "45202a87-6d36-4872-bb95-ba3b0eba0100"
+      },
+      "spec": {
+        "minReadySeconds": 2,
+        "progressDeadlineSeconds": 35,
+        "replicas": 3,
+        "revisionHistoryLimit": 3,
+        "selector": {
+          "matchLabels": {
+            "app": "release-probe"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": 1,
+            "maxUnavailable": 0
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "release-probe",
+              "lab.gitops/traffic": "generated-local-test"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "command": [
+                  "python",
+                  "-B",
+                  "/app/server.py"
+                ],
+                "env": [
+                  {
+                    "name": "RELEASE_ID",
+                    "value": "v2"
+                  },
+                  {
+                    "name": "FAIL_READINESS",
+                    "value": "false"
+                  }
+                ],
+                "image": "docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+                "imagePullPolicy": "IfNotPresent",
+                "livenessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/health",
+                    "port": "http",
+                    "scheme": "HTTP"
+                  },
+                  "periodSeconds": 5,
+                  "successThreshold": 1,
+                  "timeoutSeconds": 1
+                },
+                "name": "probe",
+                "ports": [
+                  {
+                    "containerPort": 8080,
+                    "name": "http",
+                    "protocol": "TCP"
+                  }
+                ],
+                "readinessProbe": {
+                  "failureThreshold": 2,
+                  "httpGet": {
+                    "path": "/ready",
+                    "port": "http",
+                    "scheme": "HTTP"
+                  },
+                  "periodSeconds": 2,
+                  "successThreshold": 1,
+                  "timeoutSeconds": 1
+                },
+                "resources": {
+                  "limits": {
+                    "cpu": "200m",
+                    "memory": "64Mi"
+                  },
+                  "requests": {
+                    "cpu": "20m",
+                    "memory": "24Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "startupProbe": {
+                  "failureThreshold": 30,
+                  "httpGet": {
+                    "path": "/health",
+                    "port": "http",
+                    "scheme": "HTTP"
+                  },
+                  "periodSeconds": 1,
+                  "successThreshold": 1,
+                  "timeoutSeconds": 1
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "File",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/app",
+                    "name": "code",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {
+              "runAsGroup": 10001,
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "terminationGracePeriodSeconds": 8,
+            "volumes": [
+              {
+                "configMap": {
+                  "defaultMode": 420,
+                  "name": "release-probe-code"
+                },
+                "name": "code"
+              }
+            ]
+          }
+        }
+      },
+      "status": {
+        "availableReplicas": 2,
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-11-29T04:37:55Z",
+            "lastUpdateTime": "2026-11-29T04:37:55Z",
+            "message": "Deployment has minimum availability.",
+            "reason": "MinimumReplicasAvailable",
+            "status": "True",
+            "type": "Available"
+          },
+          {
+            "lastTransitionTime": "2026-11-29T04:37:47Z",
+            "lastUpdateTime": "2026-11-29T04:38:09Z",
+            "message": "ReplicaSet \"release-probe-56f69c497\" has successfully progressed.",
+            "reason": "NewReplicaSetAvailable",
+            "status": "True",
+            "type": "Progressing"
+          }
+        ],
+        "observedGeneration": 2,
+        "readyReplicas": 2,
+        "replicas": 2,
+        "terminatingReplicas": 0,
+        "updatedReplicas": 2
+      }
+    },
+    "acknowledged_at_ms": 79013.33,
+    "recovered_resource_version": "955"
+  },
+  "limits": [
+    "Single-node disposable kind cluster, not production HA or cloud deployment.",
+    "Default kind CNI: NetworkPolicy enforcement is not claimed.",
+    "Argo CD Core uses its upstream controller permissions; AppProject and workload admission are not a sandbox against controller compromise.",
+    "Local unsigned Git fixture over read-only git:// inside the Docker network; no production Git authentication or commit-signature verification.",
+    "Observed endpoints and readiness are samples, not a zero-downtime or production-SLO proof."
+  ]
+}

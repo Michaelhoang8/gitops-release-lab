@@ -1,0 +1,47 @@
+name: Actual Kubernetes release experiment
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify checkout-local tool downloads
+        run: python scripts/bootstrap.py
+      - name: Manifest and actual HTTP probe tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Execute a real disposable kind cluster and Argo CD
+        run: python scripts/lab.py --docker-context default
+      - name: Independently verify Git objects and Kubernetes outcomes
+        run: python scripts/verify_evidence.py
+      - name: Verify rejection of altered evidence
+        run: python -m unittest discover -s tests -p 'test_evidence.py' -v
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install -r requirements-browser.txt
+          python -m playwright install --with-deps chromium
+      - name: Exercise recorded inspector controls
+        run: python scripts/capture_inspector.py --no-media
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-cluster-evidence
+          path: |
+            evidence/experiment.json
+            evidence/commands.json
+            evidence/verification.json
+            evidence/browser-checks.json
+            evidence/release-fixture.bundle
+            evidence/snapshots/
+          if-no-files-found: warn

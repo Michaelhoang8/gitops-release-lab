@@ -1,0 +1,10 @@
+{
+  "component": "Argo CD Core installation manifest",
+  "version": "v3.6.3",
+  "license": "Apache-2.0",
+  "license_source": "https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.3/LICENSE",
+  "license_sha256": "c996fc213c94f4a4a838407d355b081226caa7b103a4f239bb87fb8f1d8e3a60",
+  "manifest_source": "https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.3/manifests/core-install.yaml",
+  "manifest_sha256": "62c72e700b741f537da8ffaca03b2b3c179686eead28b8495b34ba21ceae26e7",
+  "changes": "Original vendor bytes retained. At runtime only exact container-image references are replaced with locked digests before applying to the owned cluster."
+}
