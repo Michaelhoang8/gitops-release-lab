@@ -900,6 +900,26 @@ class Lab:
         self.sample_service("v2")
 
     def finish(self, error=None, cleanup=True):
+        if error is not None:
+            # Keep startup failure evidence before deleting the owned cluster. Never read Secrets.
+            diagnostics = {}
+            for namespace in ("argocd", "release-lab", "kube-system"):
+                for resource in ("pods", "events"):
+                    try:
+                        response = self.kube("get", resource, "-n", namespace, "-o", "json", allow_failure=True, quiet=True, timeout=15)
+                        if response.returncode:
+                            diagnostics[namespace + "/" + resource] = {"exit_code": response.returncode, "error": response.stderr[-2000:]}
+                            continue
+                        items = json.loads(response.stdout).get("items", [])
+                        diagnostics[namespace + "/" + resource] = [
+                            {"name": item["metadata"]["name"], "status": item.get("status", {})}
+                            if resource == "pods" else
+                            {key: item.get(key) for key in ("reason", "message", "type", "count", "involvedObject")}
+                            for item in items
+                        ]
+                    except Exception as diagnostic_error:
+                        diagnostics[namespace + "/" + resource] = {"error_type": type(diagnostic_error).__name__}
+            save(self.output / "startup-diagnostics.json", diagnostics)
         if (self.worktree / ".git").exists():
             self.git(
                 "bundle", "create", str(self.output / "release-fixture.bundle"), "--all"

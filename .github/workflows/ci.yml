@@ -44,4 +44,5 @@ jobs:
             evidence/browser-checks.json
             evidence/release-fixture.bundle
             evidence/snapshots/
+            evidence/startup-diagnostics.json
           if-no-files-found: warn
